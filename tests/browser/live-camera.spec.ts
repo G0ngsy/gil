@@ -68,3 +68,23 @@ test('밝고 어두운 영상에서도 작은 안내와 버튼을 구분한다',
   await page.screenshot({path:`test-results/camera-${name}-390.png`});
  }
 });
+
+// 안내는 영상/좌표를 저장하지 않고 확인 여부만 기기에 남깁니다.
+for(const width of [360,390,430])test(`${width}px 카메라 첫 안내와 지도 버튼이 겹치지 않고 확인 후 재노출하지 않는다`,async({page})=>{
+ await page.setViewportSize({width,height:640});await setup(page);
+ const note=page.getByRole('note',{name:'처음 사용하는 카메라 안내'});
+ await expect(note).toBeInViewport();await expect(note).toContainText('방향은 지도와 함께 확인하세요.');
+ const guide=(await card(page).boundingBox())!,notice=(await note.boundingBox())!,map=(await page.getByRole('button',{name:'지도 보기',exact:true}).boundingBox())!;
+ expect(notice.y).toBeGreaterThanOrEqual(guide.y+guide.height);expect(notice.y+notice.height).toBeLessThanOrEqual(map.y);
+ if(width===390)await page.screenshot({path:'test-results/p1-camera-first-390.png'});
+ await page.getByRole('button',{name:'확인했어요',exact:true}).click();await expect(note).toHaveCount(0);
+ expect(await page.evaluate(()=>localStorage.getItem('gilbit.camera-route-intro.v1'))).toBe('1');
+ await page.getByRole('button',{name:'지도 보기',exact:true}).click();await expandJourney(page);await page.getByRole('button',{name:'실제 카메라 켜기',exact:true}).click();
+ await expect(card(page)).toBeVisible();await expect(note).toHaveCount(0);
+ await page.getByRole('button',{name:'카메라 안내 정보',exact:true}).click();await expect(page.getByRole('dialog',{name:'카메라 안내 정보'})).toBeVisible();
+});
+
+test('저장소가 차단되어도 카메라 첫 안내 확인·지도 복귀가 가능하다',async({page})=>{
+ await page.addInitScript(()=>{const get=Storage.prototype.getItem,set=Storage.prototype.setItem;Storage.prototype.getItem=function(k){if(k==='gilbit.camera-route-intro.v1')throw new DOMException('blocked','SecurityError');return get.call(this,k);};Storage.prototype.setItem=function(k,v){if(k==='gilbit.camera-route-intro.v1')throw new DOMException('blocked','SecurityError');return set.call(this,k,v);};});
+ await setup(page);await page.getByRole('button',{name:'확인했어요',exact:true}).click();await expect(page.getByRole('note')).toHaveCount(0);await page.getByRole('button',{name:'지도 보기',exact:true}).click();await expect(page.locator('.real-camera')).toHaveCount(0);
+});

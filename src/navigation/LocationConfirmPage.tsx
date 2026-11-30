@@ -271,7 +271,7 @@ export function LocationConfirmPage(props: Props) {
           disabled={!position || stale || locating || Boolean(locationError)}
           onClick={onConfirm}
         >
-          이 위치에서 길찾기
+          목적지 검색하기
           <Icon name="arrow" size={18} />
         </button>
         <div className="location-confirm-actions">

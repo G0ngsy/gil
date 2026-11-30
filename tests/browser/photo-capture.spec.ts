@@ -50,3 +50,13 @@ test('요청 중 취소 뒤 늦게 허용된 영상과 화면 숨김 카메라�
  await expect(page.getByRole('alert')).toContainText('화면을 벗어나');
  expect(await page.evaluate(()=>(window as any).hiddenStream.getTracks().every((t:MediaStreamTrack)=>t.readyState==='ended'))).toBe(true);
 });
+
+test('촬영 중 상단/브라우저 뒤로가기는 기존 영역 선택과 사진을 보존하고 스트림을 끈다',async({page,context})=>{
+ await context.grantPermissions(['camera']);await open(page);
+ await page.getByRole('button',{name:'사진 촬영',exact:true}).click();await expect(page.getByRole('button',{name:'이 화면 촬영'})).toBeEnabled();await page.getByRole('button',{name:'이 화면 촬영'}).click();
+ await page.getByRole('button',{name:'사진 전체 선택'}).click();const src=await page.getByRole('img',{name:'선택한 사진'}).getAttribute('src');
+ await page.getByRole('button',{name:'사진 촬영',exact:true}).click();await expect(page.getByRole('button',{name:'이 화면 촬영'})).toBeEnabled();await page.getByRole('button',{name:'뒤로 가기',exact:true}).click();
+ await expect(page.getByRole('img',{name:'선택한 사진'})).toHaveAttribute('src',src!);await expect(page.getByRole('button',{name:'선택한 영역 읽기'})).toBeEnabled();
+ await page.getByRole('button',{name:'사진 촬영',exact:true}).click();await expect(page.getByRole('button',{name:'이 화면 촬영'})).toBeEnabled();await page.goBack();
+ await expect(page.getByRole('img',{name:'선택한 사진'})).toHaveAttribute('src',src!);expect(await page.evaluate(()=>(window as any).captureState.streams.every((s:MediaStream)=>s.getTracks().every(t=>t.readyState==='ended')))).toBe(true);
+});

@@ -1,4 +1,4 @@
-import {PhotoPlacePage} from './PhotoPlacePage';
+import {PhotoPlacePage,type PhotoPageControls} from './PhotoPlacePage';
 import {LocationConfirmPage} from './LocationConfirmPage';
 import {HeadingDiagnosticPage} from './HeadingDiagnosticPage';
 import {UsageGuide} from '../UsageGuide';
@@ -28,7 +28,8 @@ interface Props {onDemo:()=>void;review?:boolean}
 export function LiveNavigation({onDemo,review=false}:Props) {
  const recent=useRecentHistory('live');
  const navigationChange=useRef<(next:View,previous:View)=>void>(()=>{});
- const navigation=useAppHistory((next,previous)=>navigationChange.current(next,previous));
+ const photoControls=useRef<PhotoPageControls>(null);
+ const navigation=useAppHistory((next,previous)=>navigationChange.current(next,previous),(next,previous)=>previous.stage!=='photo'||photoControls.current?.beforeNavigate(next.stage==='photo')!==false);
  const stage=navigation.view.stage;
  const setStage=(next:Stage)=>next==='home'?navigation.home():navigation.go({stage:next});
  const [cameraCloseSignal,setCameraCloseSignal]=useState(0);
@@ -282,7 +283,7 @@ export function LiveNavigation({onDemo,review=false}:Props) {
  {stage==='ended'&&<section className="arrival padded ended-screen" aria-labelledby="guidance-ended-title"><OrnamentalDivider kind="lotus" className="arrival-decoration"/><div className="arrival-check"><Icon name="check" size={44}/></div><span className="eyebrow">오늘도 함께 걸었어요</span><h2 id="guidance-ended-title">길 안내를<br/>마쳤어요.</h2><div className="arrival-place ended-destination"><Icon name="pin"/><strong>{endedDestination}</strong></div><p className="arrival-copy">안내가 종료되었어요.<br/>오늘도 안전하게 걸어가세요.</p><button className="primary" onClick={()=>setStage('home')}><Icon name="check"/>안내 마치기</button><button className="secondary" onClick={()=>{setQuery('');setStage('home');}}>다른 목적지 찾기</button></section>}
  {stage==='history'&&<>{error&&<p className="inline-error" role="alert">{error}</p>}<RecentHistoryPanel controller={recent} onSearch={q=>void submitSearch(q)} onDestination={p=>void submitSearch(p.name)}/></>}
  {/* 사진 결과는 확인용으로만 사용하고 기존 목적지/안내 상태와 연결하지 않습니다. */}
- {stage==='photo'&&<PhotoPlacePage initialPosition={position} configured={configured===true} onDone={place=>{setPhotoReference(place);navigation.back();}}/>}
+ {stage==='photo'&&<PhotoPlacePage controls={photoControls} step={navigation.view.photoStep??'input'} onStepChange={(photoStep,replace)=>{const next:View={stage:'photo',photoStep};if(replace)navigation.replace(next);else navigation.go(next);}} onBack={navigation.back} onExit={()=>navigation.backTo('position')} initialPosition={position} configured={configured===true} onDone={place=>{setPhotoReference(place);navigation.backTo('position');}}/>}
  {stage==='position'&&<LocationConfirmPage position={position} address={address} photoPlace={photoReference} locating={locating} addressLoading={addressLoading} locationError={locationError} addressError={addressError} onRefresh={()=>void locate()} onPhoto={()=>{cancelWork();setStage('photo');}} onAddressRetry={()=>{if(position)void lookupAddress(position);}} onConfirm={()=>{if(!position||Date.now()-position.timestamp>120000){void locate();return;}focusSearchOnHome.current=true;navigation.home();}}/>}
  {stage==='diagnostic'&&<HeadingDiagnosticPage/>}
  {stage==='privacy'&&<UsageGuide onHistory={()=>setStage('history')}/>}

@@ -6,7 +6,7 @@ async function setup(page:Page){
  await page.addInitScript(()=>{Object.assign(window,{geoCalls:0});navigator.geolocation.getCurrentPosition=ok=>{const n=(window as any).geoCalls++;ok({coords:{latitude:37.5665+n*0.001,longitude:126.978,accuracy:10},timestamp:Date.now()} as GeolocationPosition);};});
  await page.route('**/api/navigation?**',r=>{const action=new URL(r.request().url()).searchParams.get('action');return r.fulfill({json:action==='config'?{searchConfigured:true}:action==='address'?{location:{address:'서울특별시 중구 세종대로 110',area:'서울특별시 중구 태평로1가'}}:{places:[{id:'near',name:'근처 도서관',address:'서울 중구',category:'도서관',lat:37.567,lng:126.978}]}});});
 }
-async function confirmLocation(page:Page){if(await page.getByRole('button',{name:'이 위치에서 길찾기',exact:true}).count()){await page.getByRole('button',{name:'이 위치에서 길찾기',exact:true}).click();await expect(page.locator('.home-hero')).toBeVisible();}}
+async function confirmLocation(page:Page){if(await page.getByRole('button',{name:'목적지 검색하기',exact:true}).count()){await page.getByRole('button',{name:'목적지 검색하기',exact:true}).click();await expect(page.locator('.home-hero')).toBeVisible();}}
 
 test('현재 위치 주소 표시와 좌표가 본문에 담긴 주변 검색',async({page})=>{
  await setup(page);await page.goto('/');const panel=page.getByRole('region',{name:'현재 위치',exact:true});

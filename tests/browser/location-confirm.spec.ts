@@ -143,7 +143,7 @@ for (const width of [360, 390, 430])
         ),
       )
       .toBe(37.5666);
-    await page.getByRole("button", { name: "이 위치에서 길찾기" }).click();
+    await page.getByRole("button", { name: "목적지 검색하기" }).click();
     await expect(
       page.getByRole("textbox", { name: "실제 목적지 검색" }),
     ).toBeFocused();
@@ -173,14 +173,14 @@ test("GPS 거절 후 사진 장소만 찾으면 GPS로 간주하지 않고 재�
     .getByRole("button", { name: "현재 위치 확인", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "이 위치에서 길찾기" }),
+    page.getByRole("button", { name: "목적지 검색하기" }),
   ).toBeDisabled();
   await photoClue(page);
   await expect(page.locator(".location-photo-reference")).toContainText(
     place.name,
   );
   await expect(
-    page.getByRole("button", { name: "이 위치에서 길찾기" }),
+    page.getByRole("button", { name: "목적지 검색하기" }),
   ).toBeDisabled();
   expect(
     await page.evaluate(() =>
@@ -194,7 +194,7 @@ test("GPS 거절 후 사진 장소만 찾으면 GPS로 간주하지 않고 재�
     .getByRole("button", { name: "현재 위치 확인", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "이 위치에서 길찾기" }),
+    page.getByRole("button", { name: "목적지 검색하기" }),
   ).toBeEnabled();
 });
 test("지도 실패도 주소 확인 가능, 큰 글씨/reduced motion/뒤로가기를 유지한다", async ({
@@ -245,7 +245,7 @@ test("도로 편 확인·기기 추정 오차 표시, 오래된 GPS는 다시 �
   await expect(page.getByText(/도로 어느 편/)).toBeVisible();
   await page.clock.runFor(121000);
   await expect(
-    page.getByRole("button", { name: "이 위치에서 길찾기" }),
+    page.getByRole("button", { name: "목적지 검색하기" }),
   ).toBeDisabled();
   await expect(
     page.getByText("이전 위치예요. 다시 확인해 주세요.", { exact: true }),
@@ -257,9 +257,9 @@ test("도로 편 확인·기기 추정 오차 표시, 오래된 GPS는 다시 �
     .getByRole("button", { name: "현재 위치 다시 확인", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "이 위치에서 길찾기" }),
+    page.getByRole("button", { name: "목적지 검색하기" }),
   ).toBeEnabled();
-  await page.getByRole("button", { name: "이 위치에서 길찾기" }).click();
+  await page.getByRole("button", { name: "목적지 검색하기" }).click();
   await expect(
     page.getByRole("textbox", { name: "실제 목적지 검색" }),
   ).toBeFocused();

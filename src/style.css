@@ -420,3 +420,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline-color:var(--tea
 
 /* 고정 출발 핀과 이동하는 현재 위치 점은 범례에서도 모양을 구분합니다. */
 .map-key .key-start{background:#77776E;border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
+.real-camera-live .camera-first-guide{position:relative;flex:none;margin:auto 0 0;padding:14px 16px 0;border:1px solid var(--line);border-radius:16px;background:var(--sheet);color:var(--ink);box-shadow:0 4px 16px #152a251a;pointer-events:auto}
+.real-camera-live .camera-first-guide~.camera-live-controls{margin-top:0}
+.camera-first-guide p{font-size:.875rem;line-height:1.7;margin:0}
+.camera-first-guide .text-button{display:block;margin-left:auto;min-height:44px;color:var(--pine)}

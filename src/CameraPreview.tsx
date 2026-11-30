@@ -5,6 +5,12 @@ import {Icon} from './ui';
 import {createPortal} from 'react-dom';
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 
+const cameraIntroKey='gilbit.camera-route-intro.v1';
+function needsCameraIntro(){
+ // 확인 여부만 저장합니다. 영상·좌표·센서 값은 저장하지 않으며 저장소 차단 시에도 카메라는 사용합니다.
+ try{return localStorage.getItem(cameraIntroKey)!=='1';}catch{return true;}
+}
+
 function cameraError(error:unknown){
  const name=error instanceof DOMException?error.name:'';
  if(name==='NotAllowedError'||name==='SecurityError')return '카메라 권한이 꺼져 있어요. 브라우저의 사이트 설정에서 카메라를 허용한 뒤 다시 시도해 주세요.';
@@ -16,6 +22,8 @@ export function CameraPreview({onMap,live=false,overlay,onPlayingChange,overlayR
  const [open,setOpen]=useState(false);
  const [state,setState]=useState<'idle'|'pending'|'playing'|'error'>('idle');
  const [error,setError]=useState('');
+ const [showIntro,setShowIntro]=useState(needsCameraIntro);
+ function acknowledgeIntro(){setShowIntro(false);try{localStorage.setItem(cameraIntroKey,'1');}catch{/* 저장할 수 없으면 현재 화면에서만 확인 상태를 유지합니다. */}}
  const notify=useRef(onPlayingChange);notify.current=onPlayingChange;
  useEffect(()=>{notify.current?.(state==='playing'&&open);},[state,open]);
  const openNotice=useRef(onOpenChange);openNotice.current=onOpenChange;
@@ -57,6 +65,10 @@ export function CameraPreview({onMap,live=false,overlay,onPlayingChange,overlayR
  <video ref={video} autoPlay muted playsInline aria-label="실시간 카메라 영상"/>
  {!live&&<div className="real-camera-label"><strong>실제 카메라 · 미리보기</strong><p>방향 추적 준비 중 · 화살표 안내는 표시하지 않아요.</p></div>}
  {state==='playing'&&overlay}
+ {live&&state==='playing'&&showIntro&&<aside className="camera-first-guide" aria-label="처음 사용하는 카메라 안내" role="note">
+  <p>영상 위에 다음 이동 안내를 보여드려요. 방향은 지도와 함께 확인하세요.</p>
+  <button className="text-button" onClick={acknowledgeIntro}>확인했어요</button>
+ </aside>}
  {state!=='playing'&&<div className="camera-permission"><h2>{state==='pending'?'카메라 권한을 확인해 주세요':'카메라를 켜 주세요'}</h2><p role={error?'alert':'status'}>{error||'브라우저의 카메라 허용을 선택하면 화면이 나타나요.'}</p>{state!=='pending'&&<button className="primary" onClick={()=>void start()}>카메라 다시 켜기</button>}<button className="secondary" onClick={close}>{state==='pending'?'요청 취소':live?'안내로 돌아가기':'시안으로 돌아가기'}</button></div>}
  {live?<><div className="camera-live-controls"><button ref={info} className="camera-info-button icon-button" aria-label="카메라 안내 정보" onClick={()=>help.current?.showModal()}><span aria-hidden="true">ⓘ</span></button><button className="camera-map-button" onClick={()=>{close();onMap();}}><Icon name="map" size={20}/>지도 보기</button></div>
  <dialog ref={help} className="camera-help" aria-label="카메라 안내 정보"><div className="dialog-inner"><h2>카메라 안내 정보</h2><p>GPS와 경로를 기준으로 다음 행동을 알려줘요. 현재 바라보는 방향이나 실제 도로에 고정된 AR 화살표는 아니에요.</p><p>안전한 곳에 멈춰 확인하세요. 영상은 저장하거나 전송하지 않아요.</p><button className="primary" onClick={()=>{help.current?.close();info.current?.focus();}}>닫기</button></div></dialog></>:<div className="real-camera-controls"><p>안전한 곳에 멈춰 확인하세요.<br/>영상은 저장하거나 전송하지 않아요.</p><button className="secondary" onClick={close}>카메라 끄기</button><button className="secondary" onClick={()=>{close();onMap();}}>지도 보기</button></div>}

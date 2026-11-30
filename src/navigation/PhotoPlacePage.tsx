@@ -4,10 +4,13 @@
  */
 import {
   useEffect,
+  useLayoutEffect,
+  useImperativeHandle,
   useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
+  type Ref,
 } from "react";
 import {
   distanceBetween,
@@ -28,9 +31,17 @@ import {
   type PhotoCrop,
 } from "./photoOcr";
 import "./photoPlace.css";
+import type { PhotoStep } from "./useAppHistory";
 
-type Step = "input" | "review" | "reading" | "text" | "results" | "selected";
+export interface PhotoPageControls {
+  beforeNavigate: (withinPhoto: boolean) => boolean;
+}
 interface Props {
+  step: PhotoStep;
+  onStepChange: (step: PhotoStep, replace?: boolean) => void;
+  onBack: () => void;
+  onExit: () => void;
+  controls: Ref<PhotoPageControls>;
   initialPosition: UserPosition | null;
   configured: boolean;
   onDone: (place: Place) => void;
@@ -47,9 +58,8 @@ const message = (error: unknown) =>
     ? error.message
     : "처리하지 못했어요. 다시 시도해 주세요.";
 
-export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
-  const [step, setStep] = useState<Step>("input"),
-    [photo, setPhoto] = useState<PreparedPhoto | null>(null),
+export function PhotoPlacePage({ initialPosition, configured, onDone, step, onStepChange: setStep, onBack, onExit, controls }: Props) {
+  const [photo, setPhoto] = useState<PreparedPhoto | null>(null),
     [preview, setPreview] = useState("");
   const [preparing, setPreparing] = useState(false),
     [readingProgress, setReadingProgress] = useState<OcrProgress>({
@@ -70,7 +80,10 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
   const [searching, setSearching] = useState(false),
     [locating, setLocating] = useState(false),
     [error, setError] = useState("");
-  const [capturing, setCapturing] = useState(false);
+  const [exitOpen, setExitOpen] = useState(false);
+  const leaveApproved = useRef(false), exitDialog = useRef<HTMLDialogElement>(null);
+  const exitFocus = useRef<HTMLElement | null>(null);
+  const captureFrom = useRef<"input" | "review">("input");
   const gallery = useRef<HTMLInputElement>(null),
     title = useRef<HTMLHeadingElement>(null);
   const version = useRef(0),
@@ -78,6 +91,42 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
     ocr = useRef<ReturnType<typeof startPhotoOcr> | null>(null);
   const phase = useRef(step);
   phase.current = step;
+  const hasWork = Boolean(photo || query.trim() || region.trim() || preparing || step === "reading");
+
+  // 상단 버튼과 브라우저 뒤로가기가 같은 보호 장치를 사용합니다. 사진은 저장소에 남기지 않습니다.
+  useImperativeHandle(controls, () => ({
+    beforeNavigate(withinPhoto) {
+      if (leaveApproved.current) return true;
+      if (exitOpen) { setExitOpen(false); return false; }
+      if (withinPhoto) {
+        // 사진 준비도 취소합니다. 뒤로간 뒤 늦게 준비된 이미지가 다시 영역 선택을 열면 안 됩니다.
+        cancel();
+        setPreparing(false);
+        setSearching(false);
+        setLocating(false);
+        return true;
+      }
+      if (!hasWork) return true;
+      exitFocus.current = document.activeElement as HTMLElement;
+      setExitOpen(true);
+      return false;
+    },
+  }));
+  useLayoutEffect(() => {
+    if (exitOpen) exitDialog.current?.showModal();
+    else if (exitDialog.current?.open) {
+      exitDialog.current.close();
+      exitFocus.current?.focus();
+    }
+  }, [exitOpen]);
+
+  // 나가기 확인 후에만 전체 사진 작업을 버립니다. 위치 비교용 장소 확인 완료는 별도입니다.
+  function finishExit() {
+    leaveApproved.current = true;
+    setExitOpen(false);
+    cancel();
+    onExit();
+  }
 
   // 미리보기 URL은 사진 메모리를 붙잡으므로 사진 교체/화면 종료 시 반환합니다.
   useEffect(() => {
@@ -104,7 +153,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
       setSearching(false);
       setLocating(false);
       if (phase.current === "reading") {
-        setStep("review");
+        setStep("review", true);
         setError("화면을 떠나 글자 인식을 중지했어요.");
       }
     };
@@ -121,8 +170,19 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
   }, []);
   // 단계가 바뀌면 제목으로 초점을 옮겨 키보드/읽어주기 사용자도 새 내용을 찾게 합니다.
   useEffect(() => {
+    title.current?.closest("main")?.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
-  }, [step, capturing]);
+  }, [step]);
+  const previousStep = useRef(step);
+  useLayoutEffect(() => {
+    // 인식/검색 도중 뒤로갔을 때 늦은 결과가 다시 다음 단계로 보내지 못하게 합니다.
+    if (previousStep.current !== step && (previousStep.current === "reading" || previousStep.current === "text")) {
+      cancel();
+      setSearching(false);
+      setLocating(false);
+    }
+    previousStep.current = step;
+  }, [step]);
 
   /** 사진 선택기의 숨김/복귀와 실제 인식 중단을 구분합니다. 선택된 파일은 복귀한 뒤 검증합니다. */
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
@@ -134,7 +194,8 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
 
   /** 앱 안에서 촬영한 사진과 선택한 파일이 같은 검증·영역 선택 흐름을 사용합니다. */
   async function acceptPhoto(file: File) {
-    setCapturing(false);
+    const fromCapture = phase.current === "capture";
+    if (fromCapture) setStep(captureFrom.current, true);
     cancel();
     const token = version.current,
       controller = new AbortController();
@@ -143,19 +204,18 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
     setSearching(false);
     setLocating(false);
     setError("");
-    setPhoto(null);
-    setCrop(null);
-    setSelected(null);
-    setLines([]);
-    setChosenLines([]);
-    setQuery("");
-    setPlaces([]);
-    setStep("input");
     try {
       const prepared = await preparePhoto(file, controller.signal);
       if (token !== version.current) return;
+      // 새 사진 준비가 성공한 뒤에만 기존 선택/입력을 교체합니다. 취소/오류에는 이전 작업을 유지합니다.
       setPhoto(prepared);
-      setStep("review");
+      setCrop(null);
+      setSelected(null);
+      setLines([]);
+      setChosenLines([]);
+      setQuery("");
+      setPlaces([]);
+      setStep("review", fromCapture || phase.current === "review");
     } catch (e) {
       if (token === version.current) setError(message(e));
     } finally {
@@ -190,14 +250,14 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
       setLines(choices);
       setChosenLines([]);
       setQuery("");
-      setStep("text");
+      setStep("text", true);
       if (!choices.length)
         setError(
           "글자를 찾지 못했어요. 다시 촬영하거나 장소 이름을 직접 입력해 주세요.",
         );
     } catch (e) {
       if (token === version.current) {
-        setStep("review");
+        onBack();
         setError(message(e));
       }
     } finally {
@@ -297,7 +357,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
     }
   }
 
-  if (capturing) return <PhotoCapture onPhoto={file => void acceptPhoto(file)} onCancel={() => setCapturing(false)} />;
+  if (step === "capture") return <PhotoCapture onPhoto={file => void acceptPhoto(file)} onCancel={onBack} />;
   return (
     <section className="photo-place" aria-labelledby="photo-place-heading">
       <h2 id="photo-place-heading" ref={title} tabIndex={-1}>
@@ -338,7 +398,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
             <button
               className={step === "input" ? "primary" : "secondary"}
               disabled={preparing}
-              onClick={() => setCapturing(true)}
+              onClick={() => { captureFrom.current = step === "review" ? "review" : "input"; setStep("capture"); }}
             >
               <Icon name="camera" />
               사진 촬영
@@ -404,7 +464,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
             className="secondary"
             onClick={() => {
               cancel();
-              setStep("review");
+              onBack();
             }}
           >
             인식 취소
@@ -559,7 +619,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
               맞는 장소가 없어요. 상호·지점명이나 지역명을 바꿔 보세요.
             </p>
           )}
-          <button className="secondary" onClick={editText}>
+          <button className="secondary" onClick={onBack}>
             검색어 수정
           </button>
         </>
@@ -576,14 +636,26 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
             사진에서 확인한 주변 장소예요. 현재 GPS 위치나 길 안내는 바뀌지
             않아요.
           </p>
-          <button className="primary" onClick={() => onDone(selected)}>
+          <button className="primary" onClick={() => { leaveApproved.current = true; onDone(selected); }}>
             확인 완료
           </button>
-          <button className="secondary" onClick={() => setStep("results")}>
+          <button className="secondary" onClick={onBack}>
             다른 후보 보기
           </button>
         </>
       )}
+      {hasWork && <button className="text-button photo-exit" onClick={() => {
+        exitFocus.current = document.activeElement as HTMLElement;
+        setExitOpen(true);
+      }}>사진 확인 그만하기</button>}
+      <dialog ref={exitDialog} className="photo-exit-dialog" aria-label="사진 확인을 그만할까요?" onCancel={event => { event.preventDefault(); setExitOpen(false); }}>
+        <div className="dialog-inner">
+          <h2>사진 확인을 그만할까요?</h2>
+          <p>선택한 사진과 입력한 내용은 사라져요.</p>
+          <button className="primary" autoFocus onClick={() => setExitOpen(false)}>계속 확인하기</button>
+          <button className="secondary" onClick={finishExit}>그만하기</button>
+        </div>
+      </dialog>
     </section>
   );
 }

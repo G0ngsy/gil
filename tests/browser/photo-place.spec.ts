@@ -275,6 +275,9 @@ test("취소·빠른 재선택·브라우저 뒤로가기 후 늦은 OCR은 반�
   );
   expect(await page.evaluate(() => (window as any).photoTest.stopped)).toBe(1);
   await page.goBack();
+  await expect(page.getByRole("img", { name: "선택한 사진" })).toBeVisible();
+  await page.getByRole("button", { name: "사진 확인 그만하기" }).click();
+  await page.getByRole("button", { name: "그만하기", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "지금 계신 곳이 맞나요?" }),
   ).toBeVisible();
@@ -346,6 +349,9 @@ test("동작 줄이기·키보드 이동·큰 글씨, 작업 중 화면 숨김 �
   ).toBe(true);
   await page.getByRole("button", { name: "뒤로 가기", exact: true }).focus();
   await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "뒤로 가기", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "사진 확인을 그만할까요?" })).toBeVisible();
+  await page.getByRole("button", { name: "그만하기", exact: true }).click();
   await page.getByRole("button", { name: "뒤로 가기", exact: true }).click();
   await expect(page.locator(".home-hero")).toBeVisible();
 });
@@ -542,4 +548,95 @@ test("실제 OCR은 사용자가 선택한 첫째 줄만 읽는다", async ({ pa
   await expect(group).toContainText("수협은행", { timeout: 60000 });
   await expect(group).not.toContainText("ATM");
   await page.screenshot({ path: "test-results/photo-crop-real-ocr-390.png" });
+});
+
+// P1 회귀 검사: 사진 데이터는 한 화면 세션 안에서 유지하고 뒤로가기만으로 버리지 않습니다.
+test('직접 입력→이전 단계→나가기 확인 취소는 입력을 보존하고 확인 후에만 폐기한다', async ({page}) => {
+  await setup(page); await open(page);
+  await page.getByRole('button',{name:'장소 이름 직접 입력'}).click();
+  await page.getByLabel('장소 이름',{exact:true}).fill('사용자가 수정한 은행');
+  await page.getByLabel('지역명',{exact:true}).fill('성남시 분당구');
+  await page.getByRole('button',{name:'뒤로 가기',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'지금 계신 곳을 보여 주세요'})).toBeVisible();
+  await page.goBack();
+  const dialog=page.getByRole('dialog',{name:'사진 확인을 그만할까요?'});
+  await expect(dialog).toBeVisible();
+  await page.screenshot({path:'test-results/p1-photo-exit-390.png'});
+  await page.getByRole('button',{name:'계속 확인하기',exact:true}).click();
+  await page.getByRole('button',{name:'장소 이름 직접 입력'}).click();
+  await expect(page.getByLabel('장소 이름',{exact:true})).toHaveValue('사용자가 수정한 은행');
+  await expect(page.getByLabel('지역명',{exact:true})).toHaveValue('성남시 분당구');
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('사용자가 수정한 은행');
+  await page.getByRole('button',{name:'사진 확인 그만하기'}).click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByLabel('장소 이름',{exact:true})).toHaveValue('사용자가 수정한 은행');
+  await page.getByRole('button',{name:'사진 확인 그만하기'}).click();
+  await page.goBack();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByLabel('장소 이름',{exact:true})).toHaveValue('사용자가 수정한 은행');
+  await page.getByRole('button',{name:'사진 확인 그만하기'}).click();
+  await page.getByRole('button',{name:'그만하기',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'지금 계신 곳이 맞나요?'})).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('heading',{name:'지금 계신 곳이 맞나요?'})).toBeVisible();
+  await page.getByRole('button',{name:'사진으로 주변 확인',exact:true}).click();
+  await page.getByRole('button',{name:'장소 이름 직접 입력'}).click();
+  await expect(page.getByLabel('장소 이름',{exact:true})).toHaveValue('');
+});
+
+test('후보/장소 확인/수정 글자/선택 영역을 상단·브라우저 뒤로가기로 유지한다', async ({page}) => {
+  await setup(page); await open(page); await photo(page);
+  const preview=await page.getByRole('img',{name:'선택한 사진'}).getAttribute('src');
+  const crop=await page.locator('.photo-crop-box').getAttribute('style');
+  await page.getByRole('button',{name:'선택한 영역 읽기'}).click();
+  await expect(page.getByRole('button',{name:'수협은행',exact:true})).toBeVisible();
+  await page.getByLabel('장소 이름',{exact:true}).fill(place.name);
+  await page.getByLabel('지역명',{exact:true}).fill('성남시');
+  await page.getByRole('button',{name:'장소 찾기',exact:true}).click();
+  await page.locator('.photo-candidates .result-card').first().click();
+  await page.getByRole('button',{name:'뒤로 가기',exact:true}).click();
+  await expect(page.locator('.photo-candidates .result-card')).toHaveCount(2);
+  await page.goBack();
+  await expect(page.getByLabel('장소 이름',{exact:true})).toHaveValue(place.name);
+  await page.getByRole('button',{name:'뒤로 가기',exact:true}).click();
+  await expect(page.getByRole('img',{name:'선택한 사진'})).toHaveAttribute('src',preview!);
+  await expect(page.locator('.photo-crop-box')).toHaveAttribute('style',crop!);
+  await page.goForward();
+  await expect(page.getByLabel('장소 이름',{exact:true})).toHaveValue(place.name);
+  expect(await page.evaluate(()=>(window as any).photoTest.started)).toBe(1);
+});
+
+test('인식 도중 브라우저 뒤로가기는 영역 선택으로 복귀하고 늦은 OCR을 무시한다', async ({page}) => {
+  await setup(page,'slow'); await open(page); await photo(page);
+  await page.getByRole('button',{name:'선택한 영역 읽기'}).click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).photoTest.started)).toBe(1);
+  await page.goBack();
+  await expect(page.getByRole('heading',{name:'읽을 글자 부분을 선택해 주세요'})).toBeVisible();
+  await page.waitForTimeout(1700);
+  await expect(page.getByRole('heading',{name:'읽을 글자 부분을 선택해 주세요'})).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).photoTest.stopped)).toBe(1);
+  await page.goForward();
+  await expect(page.getByRole('heading',{name:'읽을 글자 부분을 선택해 주세요'})).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).photoTest.started)).toBe(1);
+});
+
+test('새 사진 준비 중 뒤로가면 늦은 이미지가 화면을 다시 열지 않고 기존 사진/영역을 유지한다',async({page})=>{
+ await setup(page);await open(page);await photo(page);
+ const src=await page.getByRole('img',{name:'선택한 사진'}).getAttribute('src');
+ await page.evaluate(()=>{
+  // 원본 준비에 쓰는 Image 로드만 지연합니다. DOM 미리보기와 합성 입력 생성은 그대로 둡니다.
+  const OriginalImage=window.Image;
+  window.Image=class extends OriginalImage {
+   override set src(value:string){if(value.startsWith('blob:'))(window as any).finishPhotoPrepare=()=>{super.src=value;};else super.src=value;}
+   override get src(){return super.src;}
+  };
+ });
+ await page.getByLabel('선택한 사진 파일',{exact:true}).setInputFiles(await image(page,1200,400));
+ await expect(page.getByText('사진을 준비하고 있어요…',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'뒤로 가기',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'지금 계신 곳을 보여 주세요'})).toBeVisible();
+ await page.evaluate(()=>(window as any).finishPhotoPrepare());await page.waitForTimeout(100);
+ await expect(page.getByRole('heading',{name:'지금 계신 곳을 보여 주세요'})).toBeVisible();
+ await page.goForward();await expect(page.getByRole('img',{name:'선택한 사진'})).toHaveAttribute('src',src!);await expect(page.getByRole('button',{name:'선택한 영역 읽기'})).toBeEnabled();
 });
