@@ -16,6 +16,7 @@ import {
 } from "../../shared/navigation";
 import { Icon } from "../ui";
 import { getUserPosition, searchPlaces, type UserPosition } from "./client";
+import { PhotoCapture } from "./PhotoCapture";
 import { PhotoCropSelector } from "./PhotoCropSelector";
 import {
   cropPhoto,
@@ -69,8 +70,8 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
   const [searching, setSearching] = useState(false),
     [locating, setLocating] = useState(false),
     [error, setError] = useState("");
-  const camera = useRef<HTMLInputElement>(null),
-    gallery = useRef<HTMLInputElement>(null),
+  const [capturing, setCapturing] = useState(false);
+  const gallery = useRef<HTMLInputElement>(null),
     title = useRef<HTMLHeadingElement>(null);
   const version = useRef(0),
     request = useRef<AbortController | null>(null),
@@ -121,13 +122,19 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
   // 단계가 바뀌면 제목으로 초점을 옮겨 키보드/읽어주기 사용자도 새 내용을 찾게 합니다.
   useEffect(() => {
     title.current?.focus({ preventScroll: true });
-  }, [step]);
+  }, [step, capturing]);
 
   /** 사진 선택기의 숨김/복귀와 실제 인식 중단을 구분합니다. 선택된 파일은 복귀한 뒤 검증합니다. */
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    await acceptPhoto(file);
+  }
+
+  /** 앱 안에서 촬영한 사진과 선택한 파일이 같은 검증·영역 선택 흐름을 사용합니다. */
+  async function acceptPhoto(file: File) {
+    setCapturing(false);
     cancel();
     const token = version.current,
       controller = new AbortController();
@@ -290,6 +297,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
     }
   }
 
+  if (capturing) return <PhotoCapture onPhoto={file => void acceptPhoto(file)} onCancel={() => setCapturing(false)} />;
   return (
     <section className="photo-place" aria-labelledby="photo-place-heading">
       <h2 id="photo-place-heading" ref={title} tabIndex={-1}>
@@ -330,7 +338,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
             <button
               className={step === "input" ? "primary" : "secondary"}
               disabled={preparing}
-              onClick={() => camera.current?.click()}
+              onClick={() => setCapturing(true)}
             >
               <Icon name="camera" />
               사진 촬영
@@ -365,15 +373,6 @@ export function PhotoPlacePage({ initialPosition, configured, onDone }: Props) {
         </>
       )}
       {/* 입력은 파일 선택기가 필요할 때만 사용합니다. 사진 화면 진입만으로 권한을 요청하지 않습니다. */}
-      <input
-        ref={camera}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        capture="environment"
-        aria-label="사진 촬영 파일"
-        hidden
-        onChange={(e) => void choosePhoto(e)}
-      />
       <input
         ref={gallery}
         type="file"

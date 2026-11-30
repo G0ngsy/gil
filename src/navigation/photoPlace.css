@@ -230,3 +230,6 @@
   min-height: 44px;
   accent-color: var(--pine);
 }
+
+/* 앱 안에서 촬영해 외부 카메라 전환에 따른 PWA 재시작 위험을 줄입니다. */
+.photo-capture video{display:block;width:100%;max-height:52dvh;object-fit:contain;background:#252D2A;border-radius:14px;margin:16px 0}.photo-capture>p{line-height:1.8;margin:12px 0}
