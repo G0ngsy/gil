@@ -140,3 +140,7 @@ Production 앱에 모의 카메라(canvas)·GPS·144m 경로/API 응답을 주�
 ## 2026-11-27 영역 선택·위치 확인 운영 검증
 제품 커밋3c458aa 자동배포 success, 배포 ID38Y7Ft2qBkHiJp4qTKBSeKPT3eEj. 공개 https://gilbit.vercel.app/ Chrome390×844에서 첫째 줄 글자 영역 드래그→실제 Tesseract 한글 인식(선택 밖 둘째 줄 제외)→실제 TMAP 검색200/후보17개→서울도서관 선택→위치 비교→홈 입력 초점까지 통과했다. 실제 주소 조회200, GPS 주소 불변, 위치 요청1회, push-forward2회/push-back2회 ready 성공, 페이지 예외0. [영역 선택](portfolio/assets/2026-11-27-photo-crop-production-390.png), [위치 비교](portfolio/assets/2026-11-27-location-crop-production-390.png).
 입력은 Canvas 합성 서울도서관/서울 중구이며 GPS만 공개 서울시청 좌표/추정8m로 주입했다. 지도/주소/OCR/장소 검색은 실제 연결이다. 실기기 촬영·Samsung Internet·현장 OCR·실외 GPS 정확도는 미확인이다. 임시 운영 검사에서 이미지/전환 완료 대기와 주소 조회 완료 대기, 홈 textbox 역할을 바로잡은 뒤 전체 재통과했다. 제품 코드는 이 후속 검증에서 바꾸지 않았다. AI 지원. 본 후속 커밋은 문서/화면 자료만 갱신한다.
+
+
+## 2026-11-30 앱 내부 사진 촬영 운영 확인
+제품 e420907 Vercel 배포 DL34otTf2FE6TiiTC1DzcDJiSTcX success. 공개 https://gilbit.vercel.app/ 코드에서 촬영 브라우저5개 모두 통과(360/390/430px·권한 거부·취소·늦은 허용·숨김). 가상 카메라·모의 GPS/API 사용이며 실제 설치 PWA의 OS 복귀/실제 촬영 화질·OCR 정확도 검증은 아니다. 사용자 PWA 재촬영 확인은 남아 있다. 후속 변경은 문서만 갱신한다. AI 지원.
