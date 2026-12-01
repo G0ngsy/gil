@@ -3,17 +3,23 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../ui';
 
 export function PhotoCapture({onPhoto,onCancel,onManual}:{onPhoto:(file:File)=>void;onCancel:()=>void;onManual:()=>void}) {
+
+ // ── 01. 촬영 상태와 화면 요소 ──────────────────────────
  const gallery=useRef<HTMLInputElement>(null);
  const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),title=useRef<HTMLHeadingElement>(null);
  const [state,setState]=useState<'pending'|'ready'|'error'|'capturing'>('pending');
  const [error,setError]=useState(''),[attempt,setAttempt]=useState(0);
  const generation=useRef(0);
+
+ // ── 02. 영상 스트림 정리 ──────────────────────────
  function release(){
   generation.current++;
   stream.current?.getTracks().forEach(track=>{track.onended=null;track.stop();});
   stream.current=null;
   if(video.current)video.current.srcObject=null;
  }
+
+ // ── 03. 권한 요청·영상 재생·화면 이탈 ──────────────────────────
  useEffect(()=>{
   let cancelled=false;const token=++generation.current;
   title.current?.focus({preventScroll:true});
@@ -46,6 +52,8 @@ export function PhotoCapture({onPhoto,onCancel,onManual}:{onPhoto:(file:File)=>v
   document.addEventListener('visibilitychange',hidden);window.addEventListener('pagehide',pause);
   return()=>{cancelled=true;release();document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',pause);};
  },[attempt]);
+
+ // ── 04. 현재 영상을 사진 한 장으로 만들기 ──────────────────────────
  function capture(){
   const source=video.current;if(!source||!source.videoWidth||!source.videoHeight||state!=='ready')return;
   setState('capturing');const token=generation.current;
@@ -64,6 +72,8 @@ export function PhotoCapture({onPhoto,onCancel,onManual}:{onPhoto:(file:File)=>v
    release();onPhoto(new File([blob],'gilbit-photo.jpg',{type:'image/jpeg'}));
   },'image/jpeg',0.95);
  }
+
+ // ── 05. 촬영·오류 복구 화면 표시 ──────────────────────────
  return <section className="photo-place photo-capture" aria-label="사진 촬영">
   <h2 ref={title} tabIndex={-1}>주변 글자가 보이게 촬영해 주세요</h2>
   <video ref={video} autoPlay muted playsInline aria-label="사진 촬영 미리보기" style={state==='error'?{display:'none'}:undefined}/>

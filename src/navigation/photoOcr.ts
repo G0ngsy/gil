@@ -1,4 +1,6 @@
 /** 사진 검증·원본 영역 자르기·OCR 작업 수명 관리. GPS를 변경하지 않습니다. */
+
+// ── 01. 사진·인식 결과·선택 영역 형식 ──────────────────────────
 export interface PreparedPhoto {
   blob: Blob;
   width: number;
@@ -19,6 +21,7 @@ export interface PhotoCrop {
 }
 const aborted = () => new DOMException("작업 취소", "AbortError");
 
+// ── 02. 선택 비율을 원본 좌표로 변환 ──────────────────────────
 /** 원본의 글자가 전체 사진 축소 과정에서 사라지지 않도록 선택 좌표부터 계산합니다. */
 export function sourceCrop(width: number, height: number, crop: PhotoCrop) {
   if (
@@ -44,6 +47,7 @@ export function sourceCrop(width: number, height: number, crop: PhotoCrop) {
   return { x, y, width: right - x, height: bottom - y };
 }
 
+// ── 03. 선택 사진 검증과 원본 준비 ──────────────────────────
 /** 선택기 파일도 다시 검사합니다. 원본은 메모리에만 보관하고 영역 선택 전에는 축소하지 않습니다. */
 export async function preparePhoto(
   file: File,
@@ -93,6 +97,7 @@ export async function preparePhoto(
   }
 }
 
+// ── 04. 원본의 선택 영역만 잘라내기 ──────────────────────────
 /** 선택 영역을 원본에서 직접 잘라낸 후에만 줄입니다. 원본 사진을 OCR 작업자로 넘기지 않습니다. */
 export async function cropPhoto(
   photo: PreparedPhoto,
@@ -171,6 +176,7 @@ export async function cropPhoto(
   }
 }
 
+// ── 05. 글자 인식 작업자 실행과 취소 ──────────────────────────
 /**
  * 취소 가능한 OCR 한 건. 엔진 초기화가 끝나지 않아도 바깥 작업자를 즉시 종료할 수 있습니다.
  * 90초 제한은 성능 보장이 아니라 멈춘 작업을 정리하기 위한 상한입니다.
@@ -231,6 +237,7 @@ export function startPhotoOcr(
   return { promise, cancel: () => finish(aborted()) };
 }
 
+// ── 06. 읽은 줄의 품질 검사와 정리 ──────────────────────────
 /** 낮은 신뢰도/기호 위주 줄을 제외합니다. 실제 상호인지 판정하는 기능은 아니므로 사용자 확인을 유지합니다. */
 export function recognizedLines(lines: readonly OcrLine[]): string[] {
   return [...new Set(lines

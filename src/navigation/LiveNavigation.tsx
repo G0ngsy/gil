@@ -25,9 +25,12 @@ import {RouteJourney,JourneyInstruction} from './RouteJourney';
 import {LiveCameraGuide} from './LiveCameraGuide';
 import { WalkingMap } from './WalkingMap';
 
+// ── 01. 화면에서 사용하는 데이터 형식 ──────────────────────────
 interface Guidance {route:WalkingRoute;destination:Place;start:UserPosition}
 interface Props {onDemo:()=>void;review?:boolean}
 export function LiveNavigation({onDemo,review=false}:Props) {
+
+ // ── 02. 현재 화면·검색·출발 위치 상태 ──────────────────────────
  const recent=useRecentHistory('live');
  const navigationChange=useRef<(next:View,previous:View)=>void>(()=>{});
  const photoControls=useRef<PhotoPageControls>(null);
@@ -61,6 +64,8 @@ export function LiveNavigation({onDemo,review=false}:Props) {
  const [configAttempt,setConfigAttempt]=useState(0);
  const [ending,setEnding]=useState(false);
  const [endedDestination,setEndedDestination]=useState('');
+
+ // ── 03. 진행 중인 안내·저장 기록·GPS ──────────────────────────
  // 실제로 안내 중인 목적지/경로 스냅샷입니다. 검색 결과를 바꿔도 이 세션을 덮어쓰지 않습니다.
  const [guidance,setGuidance]=useState<Guidance|null>(null);
  const [saved,setSaved]=useState(readSavedGuidance);
@@ -82,6 +87,8 @@ export function LiveNavigation({onDemo,review=false}:Props) {
  const rerouteAbort=useRef<AbortController|null>(null);
  const gps=useGpsTracking(fix=>{const current=guidanceRef.current;if(current){setProgress(previous=>updateProgress(current.route,previous,fix));}},'실제 GPS 위치를 수신하고 있어요.',fix=>{if(guidanceRef.current)setObservedFix(fix);});
  useEffect(()=>{if(progress.arrived&&gps.active)gps.stop('도착을 확인해 GPS 추적을 마쳤어요.');},[progress.arrived,gps.active]);
+
+ // ── 04. 화면 요소·요청 취소·컴포넌트 수명 ──────────────────────────
  const content=useRef<HTMLElement>(null);
  const guidanceLayer=useRef<HTMLDivElement>(null);
  const [cameraLauncherRoot,setCameraLauncherRoot]=useState<HTMLDivElement|null>(null);
@@ -100,6 +107,8 @@ export function LiveNavigation({onDemo,review=false}:Props) {
  const alive=useRef(false);
  const stageTitle={home:'길빛',results:'장소 검색',route:'도보 경로 확인',map:'길 안내',history:'이용 기록',privacy:'개인정보·이용 안내',ended:'안내 종료',diagnostic:'방향 센서 진단',photo:'사진으로 주변 장소 확인',position:'내 위치 확인'}[stage];
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;locationVersion.current++;locationAbort.current?.abort();searchAbort.current?.abort();routeAbort.current?.abort();addressAbort.current?.abort();};},[]);
+
+ // ── 05. 서비스 설정 확인·화면 초점·종료 확인창 ──────────────────────────
  useEffect(()=>{
   const controller=new AbortController();
   setConfigError('');setConfigured(null);
@@ -115,6 +124,7 @@ export function LiveNavigation({onDemo,review=false}:Props) {
   else{if(navigation.current.current.overlay==='confirm')navigation.back();if(dialog.current?.open){dialog.current.close();focus.current?.focus();}}
  },[ending]);
 
+ // ── 06. 작업 취소와 뒤로가기 연결 ──────────────────────────
  // 복원 요청을 취소해 화면을 떠난 뒤 늦게 온 응답이 안내를 시작하지 못하게 합니다.
  function cancelRestore(){restoreAbort.current?.abort();restoreAbort.current=null;setRestoring(false);setRestoreError('');}
  useEffect(()=>{if(stage!=='home')cancelRestore();},[stage]);
@@ -130,6 +140,8 @@ export function LiveNavigation({onDemo,review=false}:Props) {
  function back(){navigation.back();}
  // 카메라 열기/닫기를 방문 기록에 반영합니다. 닫는 것은 안내 종료와 다릅니다.
  function cameraChanged(open:boolean){setCameraOpen(open);if(open){if(navigation.current.current.overlay!=='camera')navigation.go({stage:'map',overlay:'camera'});}else if(navigation.current.current.overlay==='camera')navigation.back();}
+
+ // ── 07. 목적지 검색과 출발 위치 확인 ──────────────────────────
  // 주변/전국 범위를 적용해 목적지를 검색하고 최근 검색 기록에 남깁니다.
  async function submitSearch(value=query,nearby=nearbySearch){
   cancelRestore();const q=value.trim();setQuery(value);
@@ -180,11 +192,13 @@ export function LiveNavigation({onDemo,review=false}:Props) {
  function choose(place:Place,source?:HTMLButtonElement){
   if(source){document.querySelectorAll<HTMLElement>('.result-card').forEach(card=>{card.style.viewTransitionName='none';});source.style.viewTransitionName='gilbit-place';}
  recent.recordDestination(place);cancelWork();setSelected(place);setRoute(null);setError('');setStage('route');}
+
+ // ── 08. 도보 경로 계산과 안내 시작 ──────────────────────────
  // 오래되거나 부정확한 출발 위치를 갱신한 뒤 선택한 목적지까지 최초 경로를 요청합니다.
  async function getRoute(){
   if(!selected)return;
   let origin=position;
-  // A stale one-shot position must not silently become the next route's origin.
+  // 오래된 단발 조회 위치를 새 경로의 출발점으로 그대로 사용하지 않습니다.
   if(!origin || Date.now()-origin.timestamp>10000||origin.accuracy>30)origin=await locate();
   if(!origin||!alive.current)return;
   if(origin.accuracy>30){setError(`현재 위치 오차가 약 ${Math.round(origin.accuracy)}m예요. 주변이 트인 곳에서 위치를 다시 확인해 주세요.`);return;}
@@ -208,6 +222,8 @@ export function LiveNavigation({onDemo,review=false}:Props) {
   const next={route,destination:selected,start:position};
   if(guidance){setPendingGuidance(next);setEnding(true);}else beginGuidance(next);
  }
+
+ // ── 09. 이전 안내 복원·재탐색·안내 종료 ──────────────────────────
  // 사용자가 이어가기를 누르면 새 GPS로 진행값을 다시 계산하고 경로 밖이면 재탐색합니다.
  async function restoreGuidance(){
   if(!saved||restoreAbort.current||guidanceRef.current)return;
@@ -259,6 +275,7 @@ export function LiveNavigation({onDemo,review=false}:Props) {
  const shownStart=stage==='map'?guidance?.start:position;
  const shownProgress=stage==='map'?progress:initialProgress();
 
+ // ── 10. 화면 표시용 문구와 공통 UI ──────────────────────────
  // 아래부터 화면에 보여줄 요약 문구·공통 패널과 화면별 UI를 구성합니다.
  const onSubmit=(event:FormEvent)=>{event.preventDefault();void submitSearch();};
  const locationAction=locating?'현재 위치 확인 중…':position?'현재 위치 다시 확인':'현재 위치 확인';
@@ -281,15 +298,21 @@ export function LiveNavigation({onDemo,review=false}:Props) {
   {stage==='map'&&guidance&&<button className="icon-button" aria-label="안내 화면 닫기" onClick={()=>{cancelReroute();setError('');setStage('home');}}><Icon name="close"/></button>}
   <>{review&&<button className="live-demo-exit" onClick={onDemo}>시안 보기</button>}</>
  </header><div className="navigation-viewport"><main tabIndex={-1} aria-label={stageTitle} inert={cameraOpen} className={`app-content live-content live-${stage}`} ref={content}>{storageWarning&&<p className="storage-warning" role="status">{storageWarning}</p>}
+ {/* 10-1. 홈: 검색·현재 위치·진행 중인 안내·최근 목적지 */}
  {stage==='home'&&<><section className="home-hero landscape-home-hero"><h2>어디로 걸어갈까요<span>?</span></h2>{searchScope}<div className="search-entry" onFocusCapture={focusSearch} onBlurCapture={blurSearch}><form className="search-form" onSubmit={onSubmit}><button className="home-search-submit" type="submit" aria-label="실제 장소 검색" disabled={configured!==true||locating||searching}><Icon name="search" size={23}/></button><input aria-label="실제 목적지 검색" placeholder="장소나 주소를 검색하세요" value={query} maxLength={80} onChange={changeQuery} onKeyDown={searchKeys}/></form>{suggestions}</div></section><div className="live-home-body">{saved&&!guidance&&<section className="saved-guidance" aria-label="이전 안내 복원"><h3>이전 안내를 이어갈까요?</h3><p>{saved.destination.name}</p><small>현재 위치를 새로 확인해요. 하루 이내의 안내만 이어갈 수 있어요.</small><button className="primary" disabled={restoring} onClick={()=>void restoreGuidance()}>{restoring?'현재 위치와 경로 확인 중…':'이전 안내 이어가기'}</button><button className="text-button" onClick={()=>{cancelRestore();clearSaved();}}>이전 안내 삭제</button>{restoreError&&<p className="inline-error" role="alert">{restoreError}</p>}</section>}{guidance&&<section className="ongoing-guidance" aria-label="진행 중인 안내"><div className="ongoing-title"><Icon name="flag" size={25}/><div><h3>{guidance.destination.name} {progress.arrived?'근처 도착':gps.active?'안내 중':'위치 확인 필요'}</h3><p role="status">{progress.arrived?'목적지 근처에 도착했어요. 실제 출입구를 확인해 주세요.':gps.active?'위치 안내가 계속되고 있어요.':'위치 안내가 멈춰 있어요.'}</p></div></div>{progress.position&&<p className="ongoing-distance">{progress.arrived?'경로 끝 기준 거리':gps.active?'남은 거리':'마지막 확인 거리'} {formatDistance(progress.remaining)}</p>}<button className="secondary" onClick={()=>{setError('');setStage('map');}}>안내로 돌아가기<Icon name="chevron" size={18}/></button></section>}{locationPanel}{setup}{error&&<p className="inline-error" role="alert">{error}</p>}<OrnamentalDivider kind="diamonds" className="home-history-divider"/><RecentHistoryPanel controller={recent} compact onDetails={()=>{setError('');setStage('history');}} onSearch={q=>void submitSearch(q)} onDestination={p=>void submitSearch(p.name)}/><footer className="usage-entry"><button className="text-button" onClick={()=>{cancelWork();setStage('diagnostic');}}>방향 센서 진단</button><button className="text-button" onClick={()=>{cancelWork();setStage('privacy');}}>개인정보·이용 안내</button></footer></div></>}
  {stage==='ended'&&<section className="arrival padded ended-screen" aria-labelledby="guidance-ended-title"><OrnamentalDivider kind="lotus" className="arrival-decoration"/><div className="arrival-check"><Icon name="check" size={44}/></div><span className="eyebrow">오늘도 함께 걸었어요</span><h2 id="guidance-ended-title">길 안내를<br/>마쳤어요.</h2><div className="arrival-place ended-destination"><Icon name="pin"/><strong>{endedDestination}</strong></div><p className="arrival-copy">안내가 종료되었어요.<br/>오늘도 안전하게 걸어가세요.</p><button className="primary" onClick={()=>setStage('home')}><Icon name="check"/>안내 마치기</button><button className="secondary" onClick={()=>{setQuery('');setStage('home');}}>다른 목적지 찾기</button></section>}
+ {/* 10-2. 이용 기록: 검색어와 목적지 기록 관리 */}
  {stage==='history'&&<>{error&&<p className="inline-error" role="alert">{error}</p>}<RecentHistoryPanel controller={recent} onSearch={q=>void submitSearch(q)} onDestination={p=>void submitSearch(p.name)}/></>}
  {/* 사진 결과는 확인용으로만 사용하고 기존 목적지/안내 상태와 연결하지 않습니다. */}
+ {/* 10-3. 사진으로 주변 장소 확인 */}
  {stage==='photo'&&<PhotoPlacePage controls={photoControls} step={navigation.view.photoStep??'input'} onStepChange={(photoStep,replace)=>{const next:View={stage:'photo',photoStep};if(replace)navigation.replace(next);else navigation.go(next);}} onBack={navigation.back} onExit={()=>navigation.backTo('position')} initialPosition={position} configured={configured===true} onDone={place=>{setPhotoReference(place);navigation.backTo('position');}}/>}
+ {/* 10-4. 내 위치 확인과 사진 장소 비교 */}
  {stage==='position'&&<LocationConfirmPage position={position} address={address} photoPlace={photoReference} locating={locating} addressLoading={addressLoading} locationError={locationError} addressError={addressError} onRefresh={()=>void locate()} onPhoto={()=>{cancelWork();setStage('photo');}} onAddressRetry={()=>{if(position)void lookupAddress(position);}} onConfirm={()=>{if(!position||Date.now()-position.timestamp>120000){void locate();return;}focusSearchOnHome.current=true;navigation.home();}}/>}
  {stage==='diagnostic'&&<HeadingDiagnosticPage/>}
  {stage==='privacy'&&<UsageGuide onHistory={()=>setStage('history')}/>}
+ {/* 10-5. 장소 검색 결과와 최근 검색어 */}
  {stage==='results'&&<section className="padded"><div className="search-entry" onFocusCapture={focusSearch} onBlurCapture={blurSearch}><form className="search-form" onSubmit={onSubmit}><button type="submit" aria-label="다시 검색"><Icon name="search" size={21}/></button><input aria-label="검색어" value={query} maxLength={80} onChange={changeQuery} onKeyDown={searchKeys}/><button type="button" aria-label="검색어 지우기" onClick={()=>{searchAbort.current?.abort();setSearching(false);setQuery('');setPlaces([]);setSearched(false);setError('');}}><Icon name="close" size={18}/></button></form>{suggestions}</div><div className="section-heading live-results-heading"><h3>검색 결과 {searched&&<em>{places.length}</em>}</h3><span>{searchOrigin?'주변 거리순':'전국 관련도순'}</span></div><p className="sample-description">{searchOrigin?'확인한 위치 반경 10km · 거리순':'전국 검색 · 현재 위치 기준이 아니에요'} · 거리는 직선 거리예요.</p>{searching&&<p role="status" className="connection-note">장소를 찾고 있어요…</p>}{error&&<div className="connection-note" role="alert"><p>{error}</p><button className="secondary" onClick={()=>void submitSearch()}>다시 검색</button></div>}<div className="search-results" data-returning={Boolean(selected)}>{places.map((place,index)=><button className={`result-card ${selected?.id===place.id?'selected-result':''}`} aria-pressed={selected?.id===place.id} style={{animationDelay:`${Math.min(index,6)*35}ms`}} key={place.id} onClick={event=>choose(place,event.currentTarget)}>{selected?.id===place.id&&<SelectionCorner/>}<span className="result-icon"><Icon name="pin"/></span><div className="result-copy"><small>{place.category}</small><h3>{place.name}</h3><p>{place.address}</p>{searchOrigin&&<span>직선 {formatDistance(distanceBetween(searchOrigin,place))}</span>}</div><Icon name="chevron" size={19}/></button>)}</div>{searched&&!places.length&&!error&&<div className="empty-state"><div className="empty-lattice"><Motif kind="lattice" size={54}/></div><h3>일치하는 장소가 없어요</h3><p>{searchOrigin?'주변 10km 안에 결과가 없어요. 전국 검색으로 범위를 넓혀 보세요.':'지역명과 장소명을 함께 입력해 보세요.'}</p>{searchOrigin&&<button className="secondary" onClick={()=>{setNearbySearch(false);void submitSearch(query,false);}}>전국에서 다시 검색</button>}</div>}</section>}
+ {/* 10-6. 경로 확인과 실제 지도 안내 */}
  {(stage==='route'||stage==='map')&&shownDestination&&<section className={`map-screen live-route-screen journey-screen ${stage==='map'?'journey-navigating':'journey-planning'}`}>{shownStart&&<WalkingMap onCameraHost={setCameraLauncherRoot} start={shownStart} destination={shownDestination} route={shownRoute||null} progress={shownProgress} navigating={stage==='map'} active={gps.active} fix={observedFix}/>}
 
 

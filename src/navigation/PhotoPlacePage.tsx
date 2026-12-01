@@ -33,6 +33,7 @@ import {
 import "./photoPlace.css";
 import type { PhotoStep } from "./useAppHistory";
 
+// ── 01. 화면 연결 규칙과 위치 검사 ──────────────────────────
 export interface PhotoPageControls {
   /** 부모의 화면 이동 전에 호출합니다. false이면 이동하지 않고 작업 폐기 확인창을 기다립니다. */
   beforeNavigate: (withinPhoto: boolean) => boolean;
@@ -60,6 +61,7 @@ const message = (error: unknown) =>
     ? error.message
     : "처리하지 못했어요. 다시 시도해 주세요.";
 
+// ── 02. 사진·선택 영역·검색 상태 ──────────────────────────
 export function PhotoPlacePage({ initialPosition, configured, onDone, step, onStepChange: setStep, onBack, onExit, controls }: Props) {
   // 사진 원본(photo)과 임시 미리보기 주소(preview)는 화면 메모리에만 둡니다. 파일이나 서버에 저장하는 코드가 아닙니다.
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null),
@@ -98,6 +100,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
   phase.current = step;
   const hasWork = Boolean(photo || query.trim() || region.trim() || preparing || step === "reading");
 
+  // ── 03. 작업 폐기 확인과 화면 이동 보호 ──────────────────────────
   // 상단 버튼과 브라우저 뒤로가기가 같은 보호 장치를 사용합니다. 사진은 저장소에 남기지 않습니다.
   useImperativeHandle(controls, () => ({
     beforeNavigate(withinPhoto) {
@@ -133,6 +136,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
     onExit();
   }
 
+  // ── 04. 임시 사진 주소와 작업 정리 ──────────────────────────
   // 미리보기 URL은 사진 메모리를 붙잡으므로 사진 교체/화면 종료 시 반환합니다.
   useEffect(() => {
     if (!photo) {
@@ -189,6 +193,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
     previousStep.current = step;
   }, [step]);
 
+  // ── 05. 사진 선택·교체·원본 검증 ──────────────────────────
   /** 사진 선택기의 숨김/복귀와 실제 인식 중단을 구분합니다. 선택된 파일은 복귀한 뒤 검증합니다. */
   async function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -232,6 +237,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
     }
   }
 
+  // ── 06. 선택한 영역에서 글자 읽기 ──────────────────────────
   /** OCR은 명시적으로 누를 때만 시작합니다. 사진 자체는 검색 서버에 보내지 않습니다. */
   async function readPhoto() {
     if (!photo || !crop) return;
@@ -271,6 +277,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
     }
   }
 
+  // ── 07. 검색어 편집·주변 위치·후보 검색 ──────────────────────────
   function editText() {
     setUnreadable(false);
     cancel();
@@ -361,6 +368,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
     }
   }
 
+  // ── 08. 촬영 화면과 공통 폐기 확인창 ──────────────────────────
   // 촬영도 사진 작업의 일부이므로 일반 화면과 같은 확인창을 사용합니다.
   // 촬영 화면을 먼저 반환하더라도 이 창이 없어지면, 뒤로가기는 막혔는데 확인할 수 없는 상태가 됩니다.
   const exitConfirmation = <dialog ref={exitDialog} className="photo-exit-dialog" aria-label="사진 확인을 그만할까요?" onCancel={event => { event.preventDefault(); setExitOpen(false); }}>
@@ -372,6 +380,8 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
     </div>
   </dialog>;
   if (step === "capture") return <><PhotoCapture onPhoto={file => void acceptPhoto(file)} onCancel={onBack} onManual={editText} />{exitConfirmation}</>;
+
+  // ── 09. 진행 단계별 화면 표시 ──────────────────────────
   return (
     <section className="photo-place" aria-labelledby="photo-place-heading">
       <h2 id="photo-place-heading" ref={title} tabIndex={-1}>
@@ -392,7 +402,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
           {error}
         </p>
       )}
-      {/* 사진 입력/확인: 자동 실행하지 않고 사용자가 인식을 누를 때까지 미리보기만 보여줍니다. */}
+      {/* 09-1. 사진 입력·영역 선택: 자동 실행하지 않고 사용자가 인식을 누를 때까지 미리보기만 보여줍니다. */}
       {(step === "input" || step === "review") && (
         <>
           {step==='input'&&<p className="photo-description">
@@ -446,7 +456,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
           </p>
         </>
       )}
-      {/* 입력은 파일 선택기가 필요할 때만 사용합니다. 사진 화면 진입만으로 권한을 요청하지 않습니다. */}
+      {/* 09-2. 사진 선택기는 필요할 때만 사용합니다. 사진 화면 진입만으로 권한을 요청하지 않습니다. */}
       <input
         ref={gallery}
         type="file"
@@ -455,7 +465,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
         hidden
         onChange={(e) => void choosePhoto(e)}
       />
-      {/* 준비와 글자 읽기 진행률은 별개입니다. 모델 다운로드 100%를 전체 완료로 표시하지 않습니다. */}
+      {/* 09-3. 인식 진행: 준비와 글자 읽기 진행률은 별개입니다. 모델 다운로드 100%를 전체 완료로 표시하지 않습니다. */}
       {step === "reading" && (
         <div className="photo-reading" role="status">
           <Icon name="search" size={36} />
@@ -485,7 +495,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
           </button>
         </div>
       )}
-      {/* 인식 원문을 검색하지 않고, 고른 줄/직접 고친 검색어에만 장소 검색을 연결합니다. */}
+      {/* 09-4. 검색어 확인: 인식 원문을 검색하지 않고, 고른 줄/직접 고친 검색어에만 장소 검색을 연결합니다. */}
       {step === "text" && unreadable && (
         <div className="photo-recovery">
           <p className="photo-description" role="status">글자가 작거나 흐리면 정확히 읽기 어려워요. 글자 부분을 더 크게 선택하거나 다시 촬영해 주세요.</p>
@@ -602,7 +612,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
           )}
         </form>
       )}
-      {/* 같은 체인의 지점이 여러 개여도 사용자가 주소를 비교해서 선택합니다. */}
+      {/* 09-5. 후보 목록: 같은 체인의 지점이 여러 개여도 사용자가 주소를 비교해서 선택합니다. */}
       {step === "results" && (
         <>
           <p className="photo-description">
@@ -646,7 +656,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
           </button>
         </>
       )}
-      {/* 확인 완료는 화면만 닫습니다. 선택한 건물을 GPS나 길 안내 출발지로 대입하지 않습니다. */}
+      {/* 09-6. 최종 장소 확인: 확인 완료는 화면만 닫습니다. 선택한 건물을 GPS나 길 안내 출발지로 대입하지 않습니다. */}
       {step === "selected" && selected && (
         <>
           <div className="photo-selected">

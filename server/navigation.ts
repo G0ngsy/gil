@@ -3,6 +3,7 @@
  */
 import { distanceBetween, isCoordinate, type LocationAddress, type Coordinate, type Place, type WalkingRoute, type WalkingStep } from '../shared/navigation.js';
 
+// ── 01. 서버 오류와 입력값 정규화 ──────────────────────────
 export class NavigationError extends Error {
  constructor(public status: number, public code: string, message: string) { super(message); }
 }
@@ -15,6 +16,7 @@ const coordinate = (lat: unknown, lng: unknown): Coordinate | null => {
  return isCoordinate(point) ? point : null;
 };
 
+// ── 02. 장소 검색 응답 변환 ──────────────────────────
 // 제공사 장소 응답에서 앱이 사용하는 이름·주소·좌표·출입구 정보를 추립니다.
 export function parsePlaces(data: unknown): Place[] {
  const info = record(record(data).searchPoiInfo);
@@ -27,7 +29,7 @@ export function parsePlaces(data: unknown): Place[] {
  const seen = new Set<string>();
  return raw.flatMap(item => {
   const p = record(item);
-  // noorLat/noorLon are in the requested WGS84 response coordinate system.
+  // noorLat/noorLon은 요청한 일반 GPS 좌표계(WGS84)의 위도·경도입니다.
   const point = coordinate(p.noorLat, p.noorLon) ?? coordinate(p.frontLat, p.frontLon);
   if (!point || !string(p.name) || !string(p.id) || seen.has(string(p.id))) return [];
   seen.add(string(p.id));
@@ -37,6 +39,7 @@ export function parsePlaces(data: unknown): Place[] {
  });
 }
 
+// ── 03. 도보 경로 응답 변환 ──────────────────────────
 // 제공사 경로의 선분·회전 단계·전체 거리/시간을 공통 형식으로 변환합니다.
 export function parseWalkingRoute(data: unknown): WalkingRoute {
  const collection = record(data);
@@ -52,7 +55,7 @@ export function parseWalkingRoute(data: unknown): WalkingRoute {
   if (typeof properties.totalTime === 'number') durationSeconds = properties.totalTime;
   if (geometry.type === 'LineString' && Array.isArray(geometry.coordinates)) {
    const points = geometry.coordinates.map(value => Array.isArray(value) ? coordinate(value[1], value[0]) : null);
-   // Do not join across corrupt segments and accidentally show a shortcut.
+   // 좌표가 깨진 구간을 이어 붙여 실제로 없는 지름길을 표시하지 않습니다.
    if (points.some(p => !p)) throw invalidRoute();
    if (points.length >= 2) segments.push(points as Coordinate[]);
   }
@@ -67,6 +70,7 @@ export function parseWalkingRoute(data: unknown): WalkingRoute {
 const invalidRoute = () => new NavigationError(502, 'INVALID_RESPONSE', '도보 경로 정보를 읽지 못했어요. 다시 시도해 주세요.');
 
 
+// ── 04. 현재 위치의 주소 응답 변환 ──────────────────────────
 // 역지오코딩 응답을 화면에 표시할 주소와 지역명으로 정리합니다.
 export function parseLocationAddress(data:unknown):LocationAddress{
  const info=record(record(data).addressInfo);
@@ -76,10 +80,13 @@ export function parseLocationAddress(data:unknown):LocationAddress{
  return {address,area:area||address};
 }
 
+// ── 05. 캐시하지 않는 JSON 응답 ──────────────────────────
 function json(data: unknown, status = 200) {
  return Response.json(data, {status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
 }
 interface Dependencies { appKey: string; fetcher?: typeof fetch }
+
+// ── 06. 요청 검사·제공사 연결·오류 응답 ──────────────────────────
 // 요청 종류/입력을 검사한 뒤 서버 설정의 키로 제공사 API를 호출하고 안전한 오류 응답을 돌려줍니다.
 export function createNavigationHandler({appKey, fetcher = fetch}: Dependencies) {
  return async function handle(request: Request): Promise<Response> {
@@ -122,7 +129,7 @@ export function createNavigationHandler({appKey, fetcher = fetch}: Dependencies)
    try { response = await fetcher(target, {method:action==='route'?'POST':'GET',headers:{appKey,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},body,signal:AbortSignal.timeout(10000)}); }
    catch { throw new NavigationError(504,'UPSTREAM_TIMEOUT','연결이 지연되고 있어요. 잠시 후 다시 시도해 주세요.'); }
    if (!response.ok) {
-    // Never forward provider bodies: they can contain credentials or internal details.
+    // 제공사 오류 원문에는 인증/내부 정보가 담길 수 있어 사용자에게 그대로 전달하지 않습니다.
     if (response.status === 401 || response.status === 403) throw new NavigationError(502,'PROVIDER_AUTH','검색 서비스 연결 설정을 확인해야 해요.');
     if (response.status === 429) throw new NavigationError(429,'RATE_LIMIT','검색 요청이 많아요. 잠시 후 다시 시도해 주세요.');
     if (action==='route' && [400,404].includes(response.status)) throw new NavigationError(422,'NO_ROUTE','이 구간의 도보 경로를 찾지 못했어요. 다른 목적지를 선택해 주세요.');

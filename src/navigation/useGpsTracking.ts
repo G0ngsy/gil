@@ -5,16 +5,22 @@ import {useEffect,useRef,useState} from 'react';
 import {isCoordinate} from '../../shared/navigation';
 import type {Fix} from '../../shared/tracking';
 
-/** Explicit opt-in only. Each session invalidates late browser callbacks. */
+/** 사용자가 시작한 경우에만 추적합니다. 다시 시작하면 이전 감시에서 늦게 온 위치는 무시합니다. */
 export function useGpsTracking(onFix:(fix:Fix)=>void, receivedNotice='실제 GPS 위치를 수신하고 있어요. 경로는 예시입니다.',onObservation?:(fix:Fix)=>void){
+
+ // ── 01. 위치 추적 상태와 최근 처리 함수 ──────────────────────────
  const [active,setActive]=useState(false);
  const [notice,setNotice]=useState('');
  const session=useRef(0),watch=useRef<number|null>(null);
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const receiver=useRef(onFix);receiver.current=onFix;
  const observer=useRef(onObservation);observer.current=onObservation;
+
+ // ── 02. 감시·시간 제한 해제와 중지 ──────────────────────────
  function release(){session.current++;if(watch.current!==null){navigator.geolocation.clearWatch(watch.current);watch.current=null;}if(timer.current){clearTimeout(timer.current);timer.current=null;}}
  function stop(text='GPS 추적을 중지했어요.'){release();setActive(false);setNotice(text);}
+
+ // ── 03. 사용자 요청으로 위치 감시 시작 ──────────────────────────
  function start(){
   release();
   if(!window.isSecureContext||!navigator.geolocation){setNotice('이 환경에서는 GPS를 사용할 수 없어요. HTTPS 또는 localhost에서 확인해 주세요.');return;}
@@ -34,6 +40,8 @@ export function useGpsTracking(onFix:(fix:Fix)=>void, receivedNotice='실제 GPS
    if(session.current===version)watch.current=id;else navigator.geolocation.clearWatch(id);
   }catch{stop('GPS 추적을 시작하지 못했어요. 브라우저 설정을 확인해 주세요.');}
  }
+
+ // ── 04. 화면 숨김·종료 시 GPS 정리 ──────────────────────────
  useEffect(()=>{
   const hidden=()=>{if(document.hidden)stop('화면이 숨겨져 GPS 추적을 중지했어요. 다시 시작할 수 있어요.');};
   const leave=()=>stop('화면을 떠나 GPS 추적을 중지했어요.');

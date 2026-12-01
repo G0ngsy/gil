@@ -5,6 +5,7 @@ import {Icon} from './ui';
 import {createPortal} from 'react-dom';
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 
+// ── 01. 첫 안내 확인 여부와 오류 문구 ──────────────────────────
 const cameraIntroKey='gilbit.camera-route-intro.v1';
 function needsCameraIntro(){
  // 확인 여부만 저장합니다. 영상·좌표·센서 값은 저장하지 않으며 저장소 차단 시에도 카메라는 사용합니다.
@@ -19,11 +20,15 @@ function cameraError(error:unknown){
  return '카메라 화면을 열지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 export function CameraPreview({onMap,live=false,overlay,onPlayingChange,overlayRoot,onOpenChange,closeSignal,launcherRoot}:{onMap:()=>void;launcherRoot?:HTMLElement|null;live?:boolean;overlay?:ReactNode;onPlayingChange?:(playing:boolean)=>void;closeSignal?:number;overlayRoot?:HTMLElement|null;onOpenChange?:(open:boolean)=>void}){
+
+ // ── 02. 카메라 상태와 화면 요소 ──────────────────────────
  const [open,setOpen]=useState(false);
  const [state,setState]=useState<'idle'|'pending'|'playing'|'error'>('idle');
  const [error,setError]=useState('');
  const [showIntro,setShowIntro]=useState(needsCameraIntro);
  function acknowledgeIntro(){setShowIntro(false);try{localStorage.setItem(cameraIntroKey,'1');}catch{/* 저장할 수 없으면 현재 화면에서만 확인 상태를 유지합니다. */}}
+
+ // ── 03. 부모 화면 알림과 초점 복귀 ──────────────────────────
  const notify=useRef(onPlayingChange);notify.current=onPlayingChange;
  useEffect(()=>{notify.current?.(state==='playing'&&open);},[state,open]);
  const openNotice=useRef(onOpenChange);openNotice.current=onOpenChange;
@@ -32,6 +37,8 @@ export function CameraPreview({onMap,live=false,overlay,onPlayingChange,overlayR
  useLayoutEffect(()=>{openNotice.current?.(open);return()=>{if(open)openNotice.current?.(false);};},[open]);
  // 지도 본문의 inert 해제 렌더가 끝난 뒤 실행 버튼으로 초점을 돌립니다.
  useEffect(()=>{let frame=0;if(live&&open)panel.current?.focus();else if(live&&wasOpen.current)frame=requestAnimationFrame(()=>launch.current?.focus());wasOpen.current=open;return()=>cancelAnimationFrame(frame);},[open,live]);
+
+ // ── 04. 영상 자원·닫기·화면 이탈 정리 ──────────────────────────
  const video=useRef<HTMLVideoElement>(null);
  const stream=useRef<MediaStream|null>(null);
  const version=useRef(0);
@@ -46,6 +53,8 @@ export function CameraPreview({onMap,live=false,overlay,onPlayingChange,overlayR
   document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',pause);
   return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',pause);release();};
  },[]);
+
+ // ── 05. 사용자 요청으로 카메라 연결 ──────────────────────────
  // 버튼을 누른 경우에만 후면 카메라를 요청합니다. 마이크는 요청하지 않습니다.
  async function start(){
   release();const request=version.current;setOpen(true);setError('');setState('pending');
@@ -61,6 +70,8 @@ export function CameraPreview({onMap,live=false,overlay,onPlayingChange,overlayR
    if(request===version.current)setState('playing');
   }catch(e){if(request===version.current){release();setError(cameraError(e));setState('error');}}
  }
+
+ // ── 06. 영상·권한 안내·지도 복귀 UI ──────────────────────────
  const preview=open?<section ref={panel} tabIndex={-1} className={`real-camera ${live?'real-camera-live':''}`} aria-label="실제 카메라 미리보기">
  <video ref={video} autoPlay muted playsInline aria-label="실시간 카메라 영상"/>
  {!live&&<div className="real-camera-label"><strong>실제 카메라 · 미리보기</strong><p>방향 추적 준비 중 · 화살표 안내는 표시하지 않아요.</p></div>}

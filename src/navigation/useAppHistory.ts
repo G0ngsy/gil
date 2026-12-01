@@ -3,6 +3,8 @@
  */
 import {changeScreen,stopScreenMotion,type ScreenMotion} from './screenMotion';
 import {useLayoutEffect,useRef,useState} from 'react';
+
+// ── 01. 화면 이름과 방문 기록 형식 ──────────────────────────
 export type Stage='home'|'results'|'route'|'map'|'history'|'privacy'|'ended'|'diagnostic'|'photo'|'position';
 // 사진의 내용은 메모리에만 두고, 방문 기록에는 어느 단계인지만 남깁니다.
 export type PhotoStep='input'|'capture'|'review'|'reading'|'text'|'results'|'selected';
@@ -16,6 +18,8 @@ const key='gilbitNavigation';
  * onChange는 화면 이동을 알리고, beforeLeave가 false이면 작업 폐기 확인을 기다립니다.
  */
 export function useAppHistory(onChange:(next:View,previous:View)=>void,beforeLeave?:(next:View,previous:View)=>boolean){
+
+ // ── 02. 현재 기록과 이동 제어 상태 ──────────────────────────
  const initial=useRef<Entry>({stage:'home',session:crypto.randomUUID(),depth:0});
  const current=useRef(initial.current),notify=useRef(onChange);notify.current=onChange;
  const leaveGuard=useRef(beforeLeave);leaveGuard.current=beforeLeave;
@@ -26,6 +30,8 @@ export function useAppHistory(onChange:(next:View,previous:View)=>void,beforeLea
  const pendingBackTo=useRef<Stage|null>(null);
  const [view,setView]=useState<View>(initial.current);
  const reset=useRef(false),travelling=useRef(false),queued=useRef<View|null>(null);
+
+ // ── 03. 화면 적용과 전환 효과 선택 ──────────────────────────
  // 방문 상태를 반영합니다. 뒤로 이동/홈 복귀일 때는 화면 정리 콜백도 실행합니다.
  function apply(next:Entry,announce=true){
   const previous=current.current;current.current=next;
@@ -38,6 +44,8 @@ export function useAppHistory(onChange:(next:View,previous:View)=>void,beforeLea
   changeScreen(()=>{setView(next);if(announce)notify.current(next,previous);},motion);
  }
  function replace(next:Entry){history.replaceState({...history.state,[key]:next},'');}
+
+ // ── 04. 브라우저 뒤로가기·앞으로가기 처리 ──────────────────────────
  useLayoutEffect(()=>{
   replace(initial.current);
   const pop=(event:PopStateEvent)=>{
@@ -68,6 +76,8 @@ export function useAppHistory(onChange:(next:View,previous:View)=>void,beforeLea
   };
   window.addEventListener('popstate',pop);return()=>{stopScreenMotion();window.removeEventListener('popstate',pop);};
  },[]);
+
+ // ── 05. 새 화면 기록과 현재 단계 교체 ──────────────────────────
  // 다음 화면을 기록합니다. 홈 정리 중인 요청은 기록 이동이 끝난 뒤 반영합니다.
  function go(next:View){if(reset.current){queued.current=next;return;}if(next.stage===current.current.stage&&next.overlay===current.current.overlay&&next.photoStep===current.current.photoStep)return;push(next);}
  // pushState는 현재 위치 뒤의 '앞으로가기' 기록도 지웁니다. 메모리의 순번 목록도 같이 맞춥니다.
@@ -79,6 +89,8 @@ export function useAppHistory(onChange:(next:View,previous:View)=>void,beforeLea
   if(next.stage==='photo'&&next.photoStep==='review'&&[...entries.current.values()].some(entry=>entry.depth>current.current.depth&&entry.session===current.current.session)){push(next);return;}
   const entry={...next,session:current.current.session,depth:current.current.depth};entries.current.set(entry.depth,entry);replace(entry);apply(entry,false);
  }
+
+ // ── 06. 이전 화면 복귀와 홈으로 정리 ──────────────────────────
  // 사진 확인을 마치면 내부 단계를 건너뛰고 위치 비교로 한 번만 복귀합니다.
  function backTo(stage:Stage){if(travelling.current){pendingBackTo.current=stage;return;}const target=[...entries.current.values()].filter(entry=>entry.session===current.current.session&&entry.depth<current.current.depth&&entry.stage===stage).sort((a,b)=>b.depth-a.depth)[0];if(target){travelling.current=true;history.go(target.depth-current.current.depth);}else go({stage});}
  // 카메라 정리 등의 중복 알림으로 두 화면을 건너뛰지 않도록 이동 중 재호출을 막습니다.

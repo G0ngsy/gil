@@ -604,3 +604,6 @@ GPS 없는 원본 센서 진단·종류별 값·수동 복사·권한/수명 관
 ## 2026-12-01 전체 코드 점검 화면 근거
 모의 GPS/API/지도/OCR, Canvas 합성 사진, Chrome390×844로 재현했다. 수정 전 `f87df12`, 수정 후는 이 기록을 포함한 기능 변경이다. [과거 사진의 빈 단계/수정 전](assets/2026-12-01-review-photo-forward-before-390.png), [새 사진 유지/수정 후](assets/2026-12-01-review-photo-forward-after-390.png), [촬영에서 확인창 없음/수정 전](assets/2026-12-01-review-photo-capture-exit-before-390.png), [폐기 확인/수정 후](assets/2026-12-01-review-photo-capture-exit-after-390.png). 실제 주소/사진/실기기 촬영 자료가 아니다. [검토·검증](../code-review-2026-12-01.md)에 재현 조건과 한계를 기록했다. 자동 캡처는 test-results에 두고 과거 문서 이미지는 보존한다. AI 지원.
 최종 실행: 빌드·단위146개·전체 브라우저290개 통과. [설치 안내](assets/2026-12-01-review-pwa-install-390.png)는 로컬 운영 빌드/실제 Chrome 서비스 워커 검사이며 API는 미설정 응답으로 대체했다. 설치 조건 오류0, offline.html만 캐시, 오프라인 안내/온라인 복귀 확인. 실제 휴대폰 설치·촬영 검증은 아니다. 기존 문서 이미지3개 해시 동일.
+
+## 2026-12-01 주석 정리 검증 근거
+주석 정리 전 `ac9b249`와 수정 후 소스9개를 TypeScript로 주석 없이 변환한 JavaScript 문자열/해시가 동일했다. `npm run build` 통과(`index-D4nc268G.js` 동일), 단위146개 통과. [변경 범위·방법](../issues/2026-12-01-comment-sections.md). 실행 코드/화면 변경이 없어 새 UI 이미지나 전체 브라우저/실기기 실행을 추가하지 않았다. 기존290개 브라우저 결과는 이전 작업의 결과이며 이번 검사 수에 합산하지 않는다. AI 지원.
