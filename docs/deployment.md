@@ -148,3 +148,7 @@ Production 앱에 모의 카메라(canvas)·GPS·144m 경로/API 응답을 주�
 
 ## 2026-12-01 OCR 품질 보류 운영 확인
 제품010d063 Vercel 배포CNL7DfTVdoTGiNJBFDrk658yvvs1 success. 공개 https://gilbit.vercel.app/ Chrome에서 낮은 품질/빈 결과/신뢰도 누락/일부 성공 복구6개 통과(모의 OCR 점수/GPS/API·360/390/430px). 별도 실제 Tesseract+합성 서울도서관 사진으로 선택한 첫째 줄 후보 표시·선택 밖 둘째 줄 제외·페이지 예외0을 확인했다. 실제 config/주소 HTTP200, GPS만 공공 좌표 주입. 장소 검색 호출은 이 별도 실제 엔진 검사 범위가 아니다. [실제 엔진·합성 입력 화면](portfolio/assets/2026-12-01-photo-ocr-quality-production-390.png). 현장 촬영/실기기·임계값 보정·인식률은 미확인이다. 후속 변경은 문서/화면 자료만 추가한다. AI 지원.
+
+
+## 2026-12-01 오류 복구 운영 확인
+제품08308f9 Vercel 배포5fR9H8xe1XPLjpd2o1CKthaN58Fe success. 공개 https://gilbit.vercel.app/ 코드에서 핵심4개 통과: 카메라 권한 대안/작은 화면·큰 글씨 저장 사진 선택/목적지 검색 단절·서버 오류·시간 초과·경로 오류 후 재시도/사진 검색 입력 보존. 권한·카메라·GPS·API·시간을 모의로 제어했으며 실제 휴대폰 설정 변경·PWA·공급자 장애 검증과 구분한다. [운영 오류 화면](portfolio/assets/2026-12-01-camera-permission-recovery-390.png). AI 지원, 후속은 문서/화면만 변경한다.
