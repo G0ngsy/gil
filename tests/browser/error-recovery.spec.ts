@@ -28,3 +28,44 @@ test('권한 거절→통신 단절→서버 지연→잘못된 경로 후에도
 test('첫 서비스 설정이 지연돼도 재시도로 검색을 열 수 있다',async({page})=>{
  await page.clock.install();let release!:()=>void;const gate=new Promise<void>(r=>release=r);await page.route('**/api/navigation?action=config',async r=>{await gate;await r.fulfill({json:{searchConfigured:true}}).catch(()=>{});});await page.goto('/');await page.clock.runFor(20100);await expect(page.getByText(/응답 시간이 길어졌어요/)).toBeVisible();release();await page.route('**/api/navigation?action=config',r=>r.fulfill({json:{searchConfigured:true}}));await page.getByRole('button',{name:'다시 시도',exact:true}).click();await expect(page.getByRole('button',{name:'실제 장소 검색',exact:true})).toBeEnabled();
 });
+
+test('목적지 검색 단절·서버 오류·시간 초과와 경로 오류 후 같은 입력으로 복구한다',async({page})=>{
+ await page.clock.install();
+ await page.addInitScript(()=>{
+  sessionStorage.setItem('gilbit.intro.seen.v1','1');
+  navigator.geolocation.getCurrentPosition=ok=>ok({coords:{latitude:37.5665,longitude:126.978,accuracy:8},timestamp:Date.now()} as GeolocationPosition);
+ });
+ let mode='offline',requests=0,routeBroken=true,release=()=>{};
+ const gate=new Promise<void>(resolve=>release=resolve);
+ await page.route('https://apis.openapi.sk.com/tmap/**',r=>r.abort());
+ await page.route('**/api/navigation?**',async r=>{
+  const action=new URL(r.request().url()).searchParams.get('action');
+  if(action==='search'){
+   requests++;
+   if(mode==='offline'){await r.abort('internetdisconnected');return;}
+   if(mode==='server'){await r.fulfill({status:503,json:{error:{message:'일시적인 검색 오류'}}});return;}
+   if(mode==='delay'){await gate;await r.fulfill({json:{places:[]}}).catch(()=>{});return;}
+   await r.fulfill({json:{places:[{id:'123',name:'도서관',address:'서울 중구',lat:37.5675,lng:126.978}]}});return;
+  }
+  if(action==='route'&&routeBroken){await r.abort('internetdisconnected');return;}
+  await r.fulfill({json:action==='config'?{searchConfigured:true}:action==='address'?{location:{address:'서울 중구',area:'서울'}}:{route:original}});
+ });
+ await page.goto('/');await expect(page.getByRole('button',{name:'실제 장소 검색',exact:true})).toBeEnabled();
+ await page.getByRole('textbox',{name:'실제 목적지 검색'}).fill('도서관');
+ await page.getByRole('button',{name:'실제 장소 검색',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText('인터넷 연결');
+ await expect(page.getByRole('textbox',{name:'검색어',exact:true})).toHaveValue('도서관');
+ mode='server';await page.getByRole('alert').getByRole('button',{name:'다시 검색',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText('일시적인 검색 오류');
+ mode='delay';await page.getByRole('alert').getByRole('button',{name:'다시 검색',exact:true}).click();
+ await expect.poll(()=>requests).toBe(3);await page.clock.runFor(20100);
+ await expect(page.getByRole('alert')).toContainText('응답 시간이 길어졌어요');release();
+ await expect(page.getByRole('textbox',{name:'검색어',exact:true})).toHaveValue('도서관');
+ mode='good';await page.getByRole('alert').getByRole('button',{name:'다시 검색',exact:true}).click();
+ await expect(page.locator('.result-card')).toHaveCount(1);await expect(page.getByRole('alert')).toHaveCount(0);
+ await page.locator('.result-card').click();await page.getByRole('button',{name:'도보 경로 찾기',exact:true}).click();
+ await expect(page.locator('.inline-error[role=alert]')).toContainText('인터넷 연결');
+ await expect(page.getByRole('heading',{name:'도서관',exact:true})).toBeVisible();
+ routeBroken=false;await page.getByRole('button',{name:'도보 경로 찾기',exact:true}).click();
+ await expect(page.getByRole('button',{name:'길 안내 시작',exact:true})).toBeVisible();
+});

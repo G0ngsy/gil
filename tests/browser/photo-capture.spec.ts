@@ -37,6 +37,33 @@ test('권한 거부 후 취소하면 사진 선택 화면으로 돌아간다',as
  await page.getByRole('button',{name:'사진 촬영',exact:true}).click();await expect(page.getByRole('alert')).toContainText('권한');
  await page.getByRole('button',{name:'촬영 취소'}).click();await expect(page.getByRole('button',{name:'사진 선택',exact:true})).toBeVisible();
 });
+
+test('권한 거절 화면에서 사진 선택·직접 입력으로 바로 이어지고 재시도할 수 있다',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('denied','NotAllowedError');};});
+ await page.getByRole('button',{name:'사진 촬영',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText('설정');
+ await page.screenshot({path:'test-results/camera-permission-recovery-390.png'});
+ await expect(page.getByRole('button',{name:'사진 선택',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'카메라 다시 켜기'}).click();
+ await expect(page.getByRole('alert')).toContainText('권한');
+ await page.getByRole('button',{name:'장소 이름 직접 입력'}).click();
+ await expect(page.getByLabel('장소 이름',{exact:true})).toBeVisible();
+ await expect(page.locator('.home-hero')).toHaveCount(0);
+});
+
+test('작은 화면·큰 글씨에서 권한 오류 후 저장 사진으로 영역 선택을 계속한다',async({page})=>{
+ await page.setViewportSize({width:320,height:440});await open(page);
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('denied','NotAllowedError');};});
+ await page.getByRole('button',{name:'사진 촬영',exact:true}).click();
+ const choose=page.getByRole('button',{name:'사진 선택',exact:true});await choose.scrollIntoViewIfNeeded();await expect(choose).toBeInViewport();
+ const encoded=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=500;c.height=180;const x=c.getContext('2d')!;x.fillStyle='white';x.fillRect(0,0,500,180);x.fillStyle='black';x.font='50px sans-serif';x.fillText('도서관',20,90);return c.toDataURL().split(',')[1];});
+ await page.getByLabel('오류 화면 사진 파일').setInputFiles({name:'library.png',mimeType:'image/png',buffer:Buffer.from(encoded,'base64')});
+ await expect(page.getByRole('heading',{name:'읽을 글자 부분을 선택해 주세요'})).toBeVisible();
+ await expect(page.getByRole('img',{name:'선택한 사진'})).toBeVisible();
+ expect(await page.locator('main').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+});
 test('요청 중 취소 뒤 늦게 허용된 영상과 화면 숨김 카메라를 해제한다',async({page,context})=>{
  await context.grantPermissions(['camera']);await open(page);
  await page.evaluate(()=>{const native=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);(window as any).originalCapture=native;navigator.mediaDevices.getUserMedia=c=>new Promise(resolve=>{(window as any).resolveCapture=async()=>resolve(await native(c));});});

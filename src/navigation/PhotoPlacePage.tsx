@@ -357,7 +357,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
     }
   }
 
-  if (step === "capture") return <PhotoCapture onPhoto={file => void acceptPhoto(file)} onCancel={onBack} />;
+  if (step === "capture") return <PhotoCapture onPhoto={file => void acceptPhoto(file)} onCancel={onBack} onManual={editText} />;
   return (
     <section className="photo-place" aria-labelledby="photo-place-heading">
       <h2 id="photo-place-heading" ref={title} tabIndex={-1}>

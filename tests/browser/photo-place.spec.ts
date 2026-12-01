@@ -676,3 +676,20 @@ for(const kind of ['mixed','empty','missing'])test(`OCR 품질 경계: ${kind} �
  }else await expect(page.getByRole('heading',{name:'글자를 정확히 읽지 못했어요'})).toBeVisible();
  expect(await page.evaluate(()=>(window as any).photoTest.searchBodies)).toEqual([]);
 });
+
+test('사진 장소 검색 통신 단절 후 검색어·지역을 유지하고 다시 찾는다',async({page})=>{
+ await setup(page);await open(page);await page.setViewportSize({width:320,height:440});
+ await page.addStyleTag({content:'html{font-size:200%!important}'});
+ await page.getByRole('button',{name:'장소 이름 직접 입력'}).click();
+ await page.getByLabel('장소 이름',{exact:true}).fill('수협은행');await page.getByLabel('지역명',{exact:true}).fill('성남시');
+ let broken=true;
+ await page.route('**/api/navigation?**',r=>new URL(r.request().url()).searchParams.get('action')==='search'&&broken?r.abort('internetdisconnected'):r.fallback());
+ const find=page.getByRole('button',{name:'장소 찾기',exact:true});await find.scrollIntoViewIfNeeded();await find.click();
+ await expect(page.getByRole('alert')).toContainText('인터넷 연결');
+ await expect(page.getByLabel('장소 이름',{exact:true})).toHaveValue('수협은행');
+ await expect(page.getByLabel('지역명',{exact:true})).toHaveValue('성남시');
+ broken=false;await find.scrollIntoViewIfNeeded();await expect(find).toBeInViewport();await find.click();
+ await expect(page.locator('.photo-candidates .result-card')).toHaveCount(2);
+ await expect(page.getByRole('alert')).toHaveCount(0);
+ expect(await page.locator('main').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+});

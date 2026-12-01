@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../ui';
 
-export function PhotoCapture({onPhoto,onCancel}:{onPhoto:(file:File)=>void;onCancel:()=>void}) {
+export function PhotoCapture({onPhoto,onCancel,onManual}:{onPhoto:(file:File)=>void;onCancel:()=>void;onManual:()=>void}) {
+ const gallery=useRef<HTMLInputElement>(null);
  const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),title=useRef<HTMLHeadingElement>(null);
  const [state,setState]=useState<'pending'|'ready'|'error'|'capturing'>('pending');
  const [error,setError]=useState(''),[attempt,setAttempt]=useState(0);
@@ -33,8 +34,8 @@ export function PhotoCapture({onPhoto,onCancel}:{onPhoto:(file:File)=>void;onCan
    }catch(e){
     if(cancelled||generation.current!==token)return;
     release();setState('error');
-    setError(e instanceof DOMException&&e.name==='NotAllowedError'
-     ?'카메라 권한을 허용해 주세요. 사진 선택으로 저장된 사진을 사용할 수도 있어요.'
+    setError(e instanceof DOMException&&['NotAllowedError','SecurityError'].includes(e.name)
+     ?'기기 또는 브라우저 설정에서 길빛의 카메라 권한을 허용한 뒤 다시 켜 주세요. 사진 선택이나 직접 입력으로도 계속할 수 있어요.'
      :'카메라를 열지 못했어요. 다시 시도하거나 사진 선택을 이용해 주세요.');
    }
   }
@@ -65,11 +66,20 @@ export function PhotoCapture({onPhoto,onCancel}:{onPhoto:(file:File)=>void;onCan
  }
  return <section className="photo-place photo-capture" aria-label="사진 촬영">
   <h2 ref={title} tabIndex={-1}>주변 글자가 보이게 촬영해 주세요</h2>
-  <video ref={video} autoPlay muted playsInline aria-label="사진 촬영 미리보기"/>
+  <video ref={video} autoPlay muted playsInline aria-label="사진 촬영 미리보기" style={state==='error'?{display:'none'}:undefined}/>
   {state==='pending'&&<p role="status">카메라 권한을 확인해 주세요…</p>}
   {error&&<p role="alert" className="inline-error">{error}</p>}
   {state==='error'?<button className="primary" onClick={()=>setAttempt(n=>n+1)}>카메라 다시 켜기</button>
    :<button className="primary" disabled={state!=='ready'} onClick={capture}><Icon name="camera"/>이 화면 촬영</button>}
+  {/* 권한이 없어도 같은 작업을 계속할 수 있게 대안을 오류가 발생한 자리에 둡니다. */}
+  {state==='error'&&<>
+   <button className="secondary" onClick={()=>gallery.current?.click()}>사진 선택</button>
+   <button className="text-button" onClick={onManual}>장소 이름 직접 입력</button>
+  </>}
+  <input ref={gallery} hidden type="file" accept="image/jpeg,image/png,image/webp" aria-label="오류 화면 사진 파일" onChange={event=>{
+   const file=event.target.files?.[0];event.target.value='';
+   if(file){release();onPhoto(file);}
+  }}/>
   <button className="secondary" onClick={onCancel}>촬영 취소</button>
  </section>;
 }
