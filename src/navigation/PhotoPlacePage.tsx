@@ -67,6 +67,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
       progress: 0,
     });
   const [crop, setCrop] = useState<PhotoCrop | null>(null);
+  const [unreadable, setUnreadable] = useState(false);
   const [lines, setLines] = useState<string[]>([]),
     [chosenLines, setChosenLines] = useState<string[]>([]),
     [query, setQuery] = useState("");
@@ -209,6 +210,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
       if (token !== version.current) return;
       // 새 사진 준비가 성공한 뒤에만 기존 선택/입력을 교체합니다. 취소/오류에는 이전 작업을 유지합니다.
       setPhoto(prepared);
+      setUnreadable(false);
       setCrop(null);
       setSelected(null);
       setLines([]);
@@ -244,17 +246,14 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
         if (token === version.current) setReadingProgress(value);
       });
       ocr.current = job;
-      const text = await job.promise;
+      const result = await job.promise;
       if (token !== version.current) return;
-      const choices = recognizedLines(text);
+      const choices = recognizedLines(result);
       setLines(choices);
       setChosenLines([]);
       setQuery("");
       setStep("text", true);
-      if (!choices.length)
-        setError(
-          "글자를 찾지 못했어요. 다시 촬영하거나 장소 이름을 직접 입력해 주세요.",
-        );
+      setUnreadable(!choices.length);
     } catch (e) {
       if (token === version.current) {
         onBack();
@@ -269,6 +268,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
   }
 
   function editText() {
+    setUnreadable(false);
     cancel();
     setSearching(false);
     setLocating(false);
@@ -366,7 +366,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
           : step === "results"
             ? "어느 장소인가요?"
             : step === "text"
-              ? "읽은 글자를 확인해 주세요"
+              ? unreadable ? "글자를 정확히 읽지 못했어요" : "읽은 글자를 확인해 주세요"
               : step === "reading"
                 ? "사진의 글자를 읽고 있어요"
                 : step === "review"
@@ -472,12 +472,20 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
         </div>
       )}
       {/* 인식 원문을 검색하지 않고, 고른 줄/직접 고친 검색어에만 장소 검색을 연결합니다. */}
-      {step === "text" && (
+      {step === "text" && unreadable && (
+        <div className="photo-recovery">
+          <p className="photo-description" role="status">글자가 작거나 흐리면 정확히 읽기 어려워요. 글자 부분을 더 크게 선택하거나 다시 촬영해 주세요.</p>
+          <button className="primary" onClick={() => { setCrop(null); onBack(); }}>글자 영역 다시 선택</button>
+          <button className="secondary" onClick={() => { captureFrom.current = "review"; setStep("capture"); }}>다시 촬영</button>
+          <button className="text-button" onClick={editText}>장소 이름 직접 입력</button>
+        </div>
+      )}
+      {step === "text" && !unreadable && (
         <form className="photo-search" onSubmit={(e) => void search(e)}>
           {!!lines.length && (
             <>
               <p className="photo-description">
-                간판의 상호와 지점명을 골라 검색어를 만들어요.
+                불확실한 결과는 제외했어요. 실제 장소 이름과 일치하는 글자를 골라 주세요.
               </p>
               <div className="photo-lines" role="group" aria-label="읽은 글자">
                 {lines.map((line) => (

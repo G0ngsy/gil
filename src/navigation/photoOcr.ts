@@ -4,6 +4,8 @@ export interface PreparedPhoto {
   width: number;
   height: number;
 }
+/** 엔진 신뢰도는 정답 확률이 아니라 후보를 줄이기 위한 참고값입니다. */
+export interface OcrLine { text: string; confidence: number; }
 export interface OcrProgress {
   phase: "preparing" | "recognizing";
   progress: number;
@@ -178,8 +180,8 @@ export function startPhotoOcr(
   onProgress: (value: OcrProgress) => void,
 ) {
   const worker = new Worker("/photo-ocr-worker.js");
-  let finish: (error?: Error, text?: string) => void = () => {};
-  const promise = new Promise<string>((resolve, reject) => {
+  let finish: (error?: Error, lines?: OcrLine[]) => void = () => {};
+  const promise = new Promise<OcrLine[]>((resolve, reject) => {
     let settled = false;
     const timer = setTimeout(
       () =>
@@ -190,17 +192,18 @@ export function startPhotoOcr(
         ),
       90000,
     );
-    finish = (error, text) => {
+    finish = (error, lines) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       worker.terminate();
-      error ? reject(error) : resolve(text ?? "");
+      error ? reject(error) : resolve(lines ?? []);
     };
     worker.onmessage = ({ data }) => {
       if (data.type === "progress") onProgress(data as OcrProgress);
-      else if (data.type === "result" && typeof data.text === "string")
-        finish(undefined, data.text);
+      else if (data.type === "result" && Array.isArray(data.lines))
+        finish(undefined, data.lines.slice(0, 100).filter((line: OcrLine) =>
+          line && typeof line.text === "string" && Number.isFinite(line.confidence) && line.confidence >= 0 && line.confidence <= 100));
       else
         finish(
           new Error(
@@ -228,16 +231,16 @@ export function startPhotoOcr(
   return { promise, cancel: () => finish(aborted()) };
 }
 
-/** OCR 원문을 외부로 보내지 않고 사용자가 고를 짧은 줄만 만듭니다. 검색은 명시적 선택 뒤에 합니다. */
-export function recognizedLines(text: string): string[] {
-  return [
-    ...new Set(
-      text
-        .split(/\r?\n/)
-        .map((line) =>
-          line.normalize("NFKC").replace(/\s+/g, " ").trim().slice(0, 80),
-        )
-        .filter((line) => line.length >= 2),
-    ),
-  ].slice(0, 20);
+/** 낮은 신뢰도/기호 위주 줄을 제외합니다. 실제 상호인지 판정하는 기능은 아니므로 사용자 확인을 유지합니다. */
+export function recognizedLines(lines: readonly OcrLine[]): string[] {
+  return [...new Set(lines
+    // shortcut: 60점은 잠정 보류 기준이며 현장 사진 표본이 모이면 조정합니다. 정답 확률 60%가 아닙니다.
+    .filter(line => Number.isFinite(line.confidence) && line.confidence >= 60 && line.confidence <= 100)
+    .map(line => line.text.normalize('NFKC').replace(/\s+/g,' ').trim().slice(0,80))
+    .filter(text => {
+      const compact = text.replace(/\s/g,'');
+      const letters = text.match(/[가-힣A-Za-z]/g)?.length ?? 0;
+      const readable = text.match(/[가-힣A-Za-z0-9]/g)?.length ?? 0;
+      return letters >= 2 && readable / compact.length >= 0.7;
+    }))].slice(0,20);
 }

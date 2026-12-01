@@ -97,7 +97,7 @@ async function setup(page: Page, worker = "normal") {
         body:
           worker === "error"
             ? `self.onmessage=()=>self.postMessage({type:'error'});`
-            : `self.onmessage=()=>{self.postMessage({type:'progress',phase:'recognizing',progress:.4});setTimeout(()=>self.postMessage({type:'result',text:${JSON.stringify("수협은행\n서현역지점 ATM")}}),${worker === "slow" ? 1500 : 80});};`,
+            : `self.onmessage=()=>{self.postMessage({type:'progress',phase:'recognizing',progress:.4});setTimeout(()=>self.postMessage({type:'result',text:${JSON.stringify(worker === 'low' ? 'ASO xyz\nㄴㅁㄹ\n!!!' : '수협은행\n서현역지점 ATM')},lines:${JSON.stringify(worker === 'low' ? [{text:'ASO xyz',confidence:12},{text:'ㄴㅁㄹ',confidence:95},{text:'!!!',confidence:99}] : [{text:'수협은행',confidence:92},{text:'서현역지점 ATM',confidence:85}])}}),${worker === "slow" ? 1500 : 80});};`,
       }),
     );
   await page.goto("/");
@@ -639,4 +639,40 @@ test('새 사진 준비 중 뒤로가면 늦은 이미지가 화면을 다시 �
  await page.evaluate(()=>(window as any).finishPhotoPrepare());await page.waitForTimeout(100);
  await expect(page.getByRole('heading',{name:'지금 계신 곳을 보여 주세요'})).toBeVisible();
  await page.goForward();await expect(page.getByRole('img',{name:'선택한 사진'})).toHaveAttribute('src',src!);await expect(page.getByRole('button',{name:'선택한 영역 읽기'})).toBeEnabled();
+});
+
+
+for(const width of [360,390,430]) test(`${width}px 낮은 품질은 후보 없이 영역 재선택·재촬영·직접 입력으로 복구`,async({page})=>{
+ await page.setViewportSize({width,height:844});await setup(page,'low');await open(page);await photo(page);
+ await page.getByRole('button',{name:'선택한 영역 읽기'}).click();
+ await expect(page.getByRole('heading',{name:'글자를 정확히 읽지 못했어요'})).toBeVisible();
+ await expect(page.getByRole('group',{name:'읽은 글자'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'장소 찾기',exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>(window as any).photoTest.searchBodies)).toEqual([]);
+ await page.getByRole('button',{name:'글자 영역 다시 선택'}).click();
+ await expect(page.getByRole('img',{name:'선택한 사진'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'선택한 영역 읽기'})).toBeDisabled();
+ await page.getByRole('button',{name:'사진 전체 선택'}).click();await page.getByRole('button',{name:'선택한 영역 읽기'}).click();
+ await page.getByRole('button',{name:'다시 촬영',exact:true}).click();
+ await expect(page.getByRole('button',{name:'촬영 취소'})).toBeVisible();
+ await page.getByRole('button',{name:'촬영 취소'}).click();
+ await expect(page.getByRole('heading',{name:'글자를 정확히 읽지 못했어요'})).toBeVisible();
+ if(width===390)await page.screenshot({path:'test-results/photo-ocr-low-quality-390.png'});
+ await page.getByRole('button',{name:'장소 이름 직접 입력'}).click();
+ await expect(page.getByLabel('장소 이름',{exact:true})).toHaveValue('');
+ await page.getByLabel('장소 이름',{exact:true}).fill('도서관');
+ expect(await page.locator('main').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+});
+
+for(const kind of ['mixed','empty','missing'])test(`OCR 품질 경계: ${kind} 줄은 신뢰도 없으면 후보로 사용하지 않는다`,async({page})=>{
+ await setup(page);await open(page);
+ const rows=kind==='mixed'?[{text:'수협은행',confidence:95},{text:'ASO xyz',confidence:9}]:kind==='empty'?[]:[{text:'수협은행'}];
+ await page.route('**/photo-ocr-worker.js',r=>r.fulfill({contentType:'text/javascript',body:`self.onmessage=()=>self.postMessage({type:'result',text:'구형 원문으로 우회하면 안됨',lines:${JSON.stringify(rows)}});`}));
+ await photo(page);await page.getByRole('button',{name:'선택한 영역 읽기'}).click();
+ if(kind==='mixed'){
+  await expect(page.getByRole('group',{name:'읽은 글자'})).toContainText('수협은행');
+  await expect(page.getByRole('group',{name:'읽은 글자'}).getByRole('button')).toHaveCount(1);
+  await expect(page.getByText('ASO xyz',{exact:true})).toHaveCount(0);
+ }else await expect(page.getByRole('heading',{name:'글자를 정확히 읽지 못했어요'})).toBeVisible();
+ expect(await page.evaluate(()=>(window as any).photoTest.searchBodies)).toEqual([]);
 });

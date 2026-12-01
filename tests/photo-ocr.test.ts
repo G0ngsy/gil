@@ -7,18 +7,36 @@ import {
   sourceCrop,
 } from "../src/navigation/photoOcr.ts";
 
+test("확실하지 않은 OCR 줄·기호/자모 위주·숫자만 있는 결과는 후보로 쓰지 않는다", () => {
+  assert.deepEqual(recognizedLines([
+    {text:"수협은행",confidence:92},
+    {text:"서현역지점 ATM",confidence:85},
+    {text:"ASO xyz",confidence:15},
+    {text:"!! 가A @@@",confidence:95},
+    {text:"ㄱㅁㄴㅅ",confidence:95},
+    {text:"12345",confidence:99},
+    {text:"믿을 수 없음",confidence:NaN},
+  ]), ["수협은행","서현역지점 ATM"]);
+  assert.deepEqual(recognizedLines([
+    {text:"CU 24",confidence:60}, {text:"ATM",confidence:100},
+    {text:"보류",confidence:59.9}, {text:"범위 밖",confidence:101},
+  ]), ["CU 24","ATM"]);
+});
+
+const input = (text: string) => text.split(/\r?\n/).map(text => ({text,confidence:90}));
+
 test("OCR 줄은 공백/전각을 정리하고 말줄임 뒤 중복을 제거한다", () => {
   assert.deepEqual(
-    recognizedLines(" 수협은행 \n수협은행\r\nＡＴＭ\n  서현역지점   ATM \n!"),
+    recognizedLines(input(" 수협은행 \n수협은행\r\nＡＴＭ\n  서현역지점   ATM \n!")),
     ["수협은행", "ATM", "서현역지점 ATM"],
   );
   assert.equal(
-    recognizedLines("긴".repeat(90) + "A\n" + "긴".repeat(90) + "B").length,
+    recognizedLines(input("긴".repeat(90) + "A\n" + "긴".repeat(90) + "B")).length,
     1,
   );
   assert.equal(
     recognizedLines(
-      Array.from({ length: 30 }, (_, i) => `간판 ${i}`).join("\n"),
+      input(Array.from({ length: 30 }, (_, i) => `간판 ${i}`).join("\n")),
     ).length,
     20,
   );
