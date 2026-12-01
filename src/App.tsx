@@ -1,3 +1,4 @@
+/** 앱이 열릴 때 시작 연출 하나를 고릅니다. 연출이 끝나면 children으로 받은 실제 앱 화면을 보여줍니다. */
 import {useState,type ReactNode} from 'react';
 import KnotSplash from './splashes/knots/Splash';
 import StepsSplash from './splashes/steps/Splash';

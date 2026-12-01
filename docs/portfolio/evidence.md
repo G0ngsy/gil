@@ -600,3 +600,7 @@ GPS 없는 원본 센서 진단·종류별 값·수동 복사·권한/수명 관
 
 ## 2026-12-01 화면 사용성 운영 확인
 제품5642f2e Vercel 배포6ckkM73kKkiJfzo7v5nk8vDyQWns success. 공개 https://gilbit.vercel.app/ HTTP200 HTML의 interactive-widget=resizes-content 반영 확인, 공개 앱 코드에서 responsive-flow7개 모두 통과.320/360/430px·글씨100/200%·740→360px 높이 축소·검색/경로/안내/종료/기록/위치/사진/나가기 및 뒤로가기를 모의 API/GPS/지도 SDK로 확인했다. 실제 OS 키보드/PWA/삼성 인터넷/iOS Safari 검증은 아니다. 후속은 문서만 갱신한다. AI 지원.
+
+## 2026-12-01 전체 코드 점검 화면 근거
+모의 GPS/API/지도/OCR, Canvas 합성 사진, Chrome390×844로 재현했다. 수정 전 `f87df12`, 수정 후는 이 기록을 포함한 기능 변경이다. [과거 사진의 빈 단계/수정 전](assets/2026-12-01-review-photo-forward-before-390.png), [새 사진 유지/수정 후](assets/2026-12-01-review-photo-forward-after-390.png), [촬영에서 확인창 없음/수정 전](assets/2026-12-01-review-photo-capture-exit-before-390.png), [폐기 확인/수정 후](assets/2026-12-01-review-photo-capture-exit-after-390.png). 실제 주소/사진/실기기 촬영 자료가 아니다. [검토·검증](../code-review-2026-12-01.md)에 재현 조건과 한계를 기록했다. 자동 캡처는 test-results에 두고 과거 문서 이미지는 보존한다. AI 지원.
+최종 실행: 빌드·단위146개·전체 브라우저290개 통과. [설치 안내](assets/2026-12-01-review-pwa-install-390.png)는 로컬 운영 빌드/실제 Chrome 서비스 워커 검사이며 API는 미설정 응답으로 대체했다. 설치 조건 오류0, offline.html만 캐시, 오프라인 안내/온라인 복귀 확인. 실제 휴대폰 설치·촬영 검증은 아니다. 기존 문서 이미지3개 해시 동일.

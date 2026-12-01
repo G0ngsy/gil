@@ -87,3 +87,16 @@ test('촬영 중 상단/브라우저 뒤로가기는 기존 영역 선택과 사
  await page.getByRole('button',{name:'사진 촬영',exact:true}).click();await expect(page.getByRole('button',{name:'이 화면 촬영'})).toBeEnabled();await page.goBack();
  await expect(page.getByRole('img',{name:'선택한 사진'})).toHaveAttribute('src',src!);expect(await page.evaluate(()=>(window as any).captureState.streams.every((s:MediaStream)=>s.getTracks().every(t=>t.readyState==='ended')))).toBe(true);
 });
+
+// 사진이 있는 촬영 화면에서도 공통 폐기 확인창은 항상 사용할 수 있어야 합니다.
+test('촬영 중 여러 단계 뒤로가기도 폐기 확인·계속 촬영·명시적 종료를 제공한다',async({page,context})=>{
+ await context.grantPermissions(['camera']);await open(page);
+ await page.getByRole('button',{name:'사진 촬영',exact:true}).click();await expect(page.getByRole('button',{name:'이 화면 촬영'})).toBeEnabled();await page.getByRole('button',{name:'이 화면 촬영'}).click();
+ await expect(page.getByRole('img',{name:'선택한 사진'})).toBeVisible();await page.getByRole('button',{name:'사진 촬영',exact:true}).click();await expect(page.getByRole('button',{name:'이 화면 촬영'})).toBeEnabled();
+ await page.evaluate(()=>history.go(-3));
+ const confirm=page.getByRole('dialog',{name:'사진 확인을 그만할까요?'});await expect(confirm).toBeVisible();
+ await page.getByRole('button',{name:'계속 확인하기',exact:true}).click();await expect(page.getByRole('button',{name:'이 화면 촬영'})).toBeEnabled();
+ await page.evaluate(()=>history.go(-3));await expect(confirm).toBeVisible();await page.getByRole('button',{name:'그만하기',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'지금 계신 곳이 맞나요?'})).toBeVisible();
+ expect(await page.evaluate(()=>(window as any).captureState.streams.every((s:MediaStream)=>s.getTracks().every(t=>t.readyState==='ended')))).toBe(true);
+});

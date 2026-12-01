@@ -9,7 +9,7 @@ test('실제 영상 재생과 지도 전환 시 트랙 해제',async({page,conte
  await expect.poll(()=>page.locator('video').evaluate(v=>(v as HTMLVideoElement).videoWidth)).toBeGreaterThan(0);
  expect(await page.evaluate(()=>(window as unknown as {cameraConstraints:{audio:boolean}}).cameraConstraints.audio)).toBe(false);
  await expect(page.locator('.direction-arrow')).not.toBeVisible();await expect(page.getByText('30m 앞 오른쪽',{exact:true})).not.toBeVisible();
- await page.screenshot({path:'docs/previews/gilbit-camera-preview.png'});
+ await page.screenshot({path:'test-results/previews/gilbit-camera-preview.png'});
  await preview.getByRole('button',{name:'지도 보기',exact:true}).click();
  expect(await page.evaluate(()=>(window as unknown as {cameraStream:MediaStream}).cameraStream.getTracks().every(t=>t.readyState==='ended'))).toBe(true);
 });

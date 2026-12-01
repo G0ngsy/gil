@@ -1,10 +1,12 @@
+/**
+ * 실제 길찾기 총괄: 검색→경로 확인→GPS 안내, 기록·복원·재탐색·종료 및 화면 이동 상태를 관리합니다.
+ * 검색 중인 목적지와 이미 안내 중인 경로를 따로 보관하므로, 다른 장소를 검색해도 기존 안내가 바뀌지 않습니다.
+ * 사진에서 찾은 건물은 위치 비교 단서일 뿐이며, 현재 GPS나 안내 출발지로 자동 대입하지 않습니다.
+ */
 import {PhotoPlacePage,type PhotoPageControls} from './PhotoPlacePage';
 import {LocationConfirmPage} from './LocationConfirmPage';
 import {HeadingDiagnosticPage} from './HeadingDiagnosticPage';
 import {UsageGuide} from '../UsageGuide';
-/**
- * 실제 길찾기 총괄: 검색→경로 확인→GPS 안내, 기록·복원·재탐색·종료 및 화면 이동 상태를 관리합니다.
- */
 import {useAppHistory,type Stage,type View} from './useAppHistory';
 import {guidanceKey,parseSavedGuidance,readSavedGuidance} from './savedGuidance';
 import {useGpsTracking} from './useGpsTracking';

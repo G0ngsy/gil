@@ -1,3 +1,4 @@
+/** 화면 이동 연출 담당입니다. 실제 화면 교체는 한 번만 실행하고 푸시/카드 효과 또는 움직임 생략을 적용합니다. */
 import {flushSync} from 'react-dom';
 import './screenMotion.css';
 export type ScreenMotion='none'|'card'|'push-forward'|'push-back';

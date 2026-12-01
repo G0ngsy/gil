@@ -6,15 +6,22 @@ import {useLayoutEffect,useRef,useState} from 'react';
 export type Stage='home'|'results'|'route'|'map'|'history'|'privacy'|'ended'|'diagnostic'|'photo'|'position';
 // 사진의 내용은 메모리에만 두고, 방문 기록에는 어느 단계인지만 남깁니다.
 export type PhotoStep='input'|'capture'|'review'|'reading'|'text'|'results'|'selected';
+// View는 보여줄 화면 이름입니다. Entry에는 이번 방문 묶음(session)과 순번(depth)을 더합니다.
+// 실제 사진/입력 값은 여기 넣지 않아 브라우저 방문 기록에 개인 자료가 저장되지 않게 합니다.
 export interface View{stage:Stage;overlay?:'camera'|'confirm';photoStep?:PhotoStep}
 interface Entry extends View{session:string;depth:number}
 const key='gilbitNavigation';
-/** Browser back and the app back button share one stack; home never traps Back. */
+/**
+ * 상단/브라우저 뒤로가기가 같은 순서로 움직이게 합니다.
+ * onChange는 화면 이동을 알리고, beforeLeave가 false이면 작업 폐기 확인을 기다립니다.
+ */
 export function useAppHistory(onChange:(next:View,previous:View)=>void,beforeLeave?:(next:View,previous:View)=>boolean){
  const initial=useRef<Entry>({stage:'home',session:crypto.randomUUID(),depth:0});
  const current=useRef(initial.current),notify=useRef(onChange);notify.current=onChange;
  const leaveGuard=useRef(beforeLeave);leaveGuard.current=beforeLeave;
+ // entries는 방문 순번을 찾아 한 번에 이전 화면으로 돌아가기 위한 목록입니다. 사진 내용은 포함하지 않습니다.
  const entries=useRef(new Map<number,Entry>([[0,initial.current]]));
+ // 작업 폐기를 취소하면 브라우저 기록의 위치만 원래대로 돌리고, 현재 화면/입력은 그대로 둡니다.
  const restoring=useRef(false);
  const pendingBackTo=useRef<Stage|null>(null);
  const [view,setView]=useState<View>(initial.current);
@@ -39,10 +46,10 @@ export function useAppHistory(onChange:(next:View,previous:View)=>void,beforeLea
    travelling.current=false;
    const entry=event.state?.[key] as Entry|undefined;
    if(reset.current){reset.current=false;replace(current.current);const next=queued.current;queued.current=null;if(next)go(next);return;}
-   // Reloaded/finished journeys are not revived by stale forward/back entries.
+   // 새로고침/종료 전의 기록으로 끝난 안내를 다시 열지 않습니다.
    if(entry&&entry.session!==current.current.session){history.back();return;}
    if(!entry)return;
-   if(entry.overlay){history.back();return;} // Never revive camera or stale confirmation via Forward.
+   if(entry.overlay){history.back();return;} // 앞으로가기로 카메라나 지난 확인창을 자동 실행하지 않습니다.
    // 종료한 사진 작업은 이미 메모리에서 해제되었습니다. 앞으로가기로 빈 후보 화면을 되살리지 않습니다.
    if(entry.stage==='photo'&&current.current.stage!=='photo'&&entry.depth>current.current.depth){history.back();return;}
    if(leaveGuard.current?.(entry,current.current)===false){
@@ -62,9 +69,16 @@ export function useAppHistory(onChange:(next:View,previous:View)=>void,beforeLea
   window.addEventListener('popstate',pop);return()=>{stopScreenMotion();window.removeEventListener('popstate',pop);};
  },[]);
  // 다음 화면을 기록합니다. 홈 정리 중인 요청은 기록 이동이 끝난 뒤 반영합니다.
- function go(next:View){if(reset.current){queued.current=next;return;}if(next.stage===current.current.stage&&next.overlay===current.current.overlay&&next.photoStep===current.current.photoStep)return;const entry={...next,session:current.current.session,depth:current.current.depth+1};for(const depth of entries.current.keys())if(depth>=entry.depth)entries.current.delete(depth);entries.current.set(entry.depth,entry);history.pushState({...history.state,[key]:entry},'');apply(entry,false);}
+ function go(next:View){if(reset.current){queued.current=next;return;}if(next.stage===current.current.stage&&next.overlay===current.current.overlay&&next.photoStep===current.current.photoStep)return;push(next);}
+ // pushState는 현재 위치 뒤의 '앞으로가기' 기록도 지웁니다. 메모리의 순번 목록도 같이 맞춥니다.
+ function push(next:View){const entry={...next,session:current.current.session,depth:current.current.depth+1};for(const depth of entries.current.keys())if(depth>=entry.depth)entries.current.delete(depth);entries.current.set(entry.depth,entry);history.pushState({...history.state,[key]:entry},'');apply(entry,false);}
  // 완료된 비동기 단계를 교체해 뒤로가기에서 인식을 다시 실행하지 않도록 합니다.
- function replaceView(next:View){const entry={...next,session:current.current.session,depth:current.current.depth};entries.current.set(entry.depth,entry);replace(entry);apply(entry,false);}
+ function replaceView(next:View){
+  // 새 사진은 예전 사진의 검색어/후보를 초기화합니다. 남은 앞으로가기 기록까지 새 분기로 바꿔야 합니다.
+  // 같은 영역 선택 화면을 한 번 기록하고, 뒤로갈 때의 중복 단계 생략은 위 pop 처리에서 담당합니다.
+  if(next.stage==='photo'&&next.photoStep==='review'&&[...entries.current.values()].some(entry=>entry.depth>current.current.depth&&entry.session===current.current.session)){push(next);return;}
+  const entry={...next,session:current.current.session,depth:current.current.depth};entries.current.set(entry.depth,entry);replace(entry);apply(entry,false);
+ }
  // 사진 확인을 마치면 내부 단계를 건너뛰고 위치 비교로 한 번만 복귀합니다.
  function backTo(stage:Stage){if(travelling.current){pendingBackTo.current=stage;return;}const target=[...entries.current.values()].filter(entry=>entry.session===current.current.session&&entry.depth<current.current.depth&&entry.stage===stage).sort((a,b)=>b.depth-a.depth)[0];if(target){travelling.current=true;history.go(target.depth-current.current.depth);}else go({stage});}
  // 카메라 정리 등의 중복 알림으로 두 화면을 건너뛰지 않도록 이동 중 재호출을 막습니다.

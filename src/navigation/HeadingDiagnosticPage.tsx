@@ -1,5 +1,5 @@
-import {cameraPose,smoothHeading,normalize,type CameraPose} from '../../shared/cameraPose';
 /** GPS와 카메라 없이 브라우저 방위 이벤트의 원본 수신 여부만 진단합니다. */
+import {cameraPose,smoothHeading,normalize,type CameraPose} from '../../shared/cameraPose';
 import {useEffect,useRef,useState} from 'react';
 import {SensorDiagnostics} from './SensorDiagnostics';
 type Fields=Record<string,string|number|boolean|null>;

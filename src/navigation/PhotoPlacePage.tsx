@@ -34,6 +34,7 @@ import "./photoPlace.css";
 import type { PhotoStep } from "./useAppHistory";
 
 export interface PhotoPageControls {
+  /** 부모의 화면 이동 전에 호출합니다. false이면 이동하지 않고 작업 폐기 확인창을 기다립니다. */
   beforeNavigate: (withinPhoto: boolean) => boolean;
 }
 interface Props {
@@ -46,6 +47,7 @@ interface Props {
   configured: boolean;
   onDone: (place: Place) => void;
 }
+// 주변 장소 검색에는 2분 이내/추정 오차 100m 이내 위치만 사용합니다. 보행 안내의 정확도 기준과는 별개입니다.
 const validOrigin = (point: UserPosition | null) =>
   point &&
   point.accuracy <= 100 &&
@@ -59,6 +61,7 @@ const message = (error: unknown) =>
     : "처리하지 못했어요. 다시 시도해 주세요.";
 
 export function PhotoPlacePage({ initialPosition, configured, onDone, step, onStepChange: setStep, onBack, onExit, controls }: Props) {
+  // 사진 원본(photo)과 임시 미리보기 주소(preview)는 화면 메모리에만 둡니다. 파일이나 서버에 저장하는 코드가 아닙니다.
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null),
     [preview, setPreview] = useState("");
   const [preparing, setPreparing] = useState(false),
@@ -66,6 +69,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
       phase: "preparing",
       progress: 0,
     });
+  // crop은 사진의 어느 부분을 읽을지 나타내는 0~1 비율입니다. 실제 원본 자르기는 photoOcr.ts가 담당합니다.
   const [crop, setCrop] = useState<PhotoCrop | null>(null);
   const [unreadable, setUnreadable] = useState(false);
   const [lines, setLines] = useState<string[]>([]),
@@ -357,7 +361,17 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
     }
   }
 
-  if (step === "capture") return <PhotoCapture onPhoto={file => void acceptPhoto(file)} onCancel={onBack} onManual={editText} />;
+  // 촬영도 사진 작업의 일부이므로 일반 화면과 같은 확인창을 사용합니다.
+  // 촬영 화면을 먼저 반환하더라도 이 창이 없어지면, 뒤로가기는 막혔는데 확인할 수 없는 상태가 됩니다.
+  const exitConfirmation = <dialog ref={exitDialog} className="photo-exit-dialog" aria-label="사진 확인을 그만할까요?" onCancel={event => { event.preventDefault(); setExitOpen(false); }}>
+    <div className="dialog-inner">
+      <h2>사진 확인을 그만할까요?</h2>
+      <p>선택한 사진과 입력한 내용은 사라져요.</p>
+      <button className="primary" autoFocus onClick={() => setExitOpen(false)}>계속 확인하기</button>
+      <button className="secondary" onClick={finishExit}>그만하기</button>
+    </div>
+  </dialog>;
+  if (step === "capture") return <><PhotoCapture onPhoto={file => void acceptPhoto(file)} onCancel={onBack} onManual={editText} />{exitConfirmation}</>;
   return (
     <section className="photo-place" aria-labelledby="photo-place-heading">
       <h2 id="photo-place-heading" ref={title} tabIndex={-1}>
@@ -656,14 +670,7 @@ export function PhotoPlacePage({ initialPosition, configured, onDone, step, onSt
         exitFocus.current = document.activeElement as HTMLElement;
         setExitOpen(true);
       }}>사진 확인 그만하기</button>}
-      <dialog ref={exitDialog} className="photo-exit-dialog" aria-label="사진 확인을 그만할까요?" onCancel={event => { event.preventDefault(); setExitOpen(false); }}>
-        <div className="dialog-inner">
-          <h2>사진 확인을 그만할까요?</h2>
-          <p>선택한 사진과 입력한 내용은 사라져요.</p>
-          <button className="primary" autoFocus onClick={() => setExitOpen(false)}>계속 확인하기</button>
-          <button className="secondary" onClick={finishExit}>그만하기</button>
-        </div>
-      </dialog>
+      {exitConfirmation}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+/** 기본/비교 연출이 함께 쓰는 문 장식(Door)과 비교용 시작 연출입니다. 문 열림·로고·홈 진입을 CSS와 타이머로 조절합니다. */
 import {useEffect,useState,type ReactNode} from 'react';
 import {Brand} from './ui';
 import './RefinedIntro.css';

@@ -1,3 +1,4 @@
+/** 비교용 걸음 시작 연출입니다. 첫 방문 여부·건너뛰기·동작 줄이기를 처리하고 끝나면 부모에 완료를 알립니다. */
 import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import './Splash.css';
 

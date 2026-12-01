@@ -693,3 +693,22 @@ test('사진 장소 검색 통신 단절 후 검색어·지역을 유지하고 �
  await expect(page.getByRole('alert')).toHaveCount(0);
  expect(await page.locator('main').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
 });
+
+// 전체 코드 점검에서 재현한 과거 사진 기록의 복귀를 막습니다. API/GPS/OCR은 모의입니다.
+test('새 사진 선택 후 앞으로가기로 이전 사진의 검색어·후보·확정 화면을 되살리지 않는다',async({page})=>{
+ await setup(page);await open(page);await photo(page);
+ await page.getByRole('button',{name:'선택한 영역 읽기'}).click();
+ await page.getByLabel('장소 이름',{exact:true}).fill(place.name);
+ await page.getByLabel('지역명',{exact:true}).fill('성남시');
+ await page.getByRole('button',{name:'장소 찾기',exact:true}).click();await page.locator('.photo-candidates .result-card').first().click();
+ await page.getByRole('button',{name:'뒤로 가기',exact:true}).click();await expect(page.locator('.photo-candidates .result-card')).toHaveCount(2);
+ await page.goBack();await expect(page.getByLabel('장소 이름',{exact:true})).toHaveValue(place.name);
+ await page.goBack();await expect(page.getByRole('img',{name:'선택한 사진'})).toBeVisible();
+ await photo(page,false);await expect(page.getByRole('button',{name:'선택한 영역 읽기'})).toBeDisabled();
+ for(let i=0;i<3;i++){await page.goForward();await page.waitForTimeout(100);}
+ await expect(page.getByRole('heading',{name:'읽을 글자 부분을 선택해 주세요'})).toBeVisible();
+ await expect(page.locator('.photo-candidates,.photo-selected')).toHaveCount(0);
+ // 새 사진으로 실제 인식을 다시 시작할 수 있어야 단순히 이동만 막은 해결이 아닙니다.
+ await page.getByRole('button',{name:'사진 전체 선택'}).click();await page.getByRole('button',{name:'선택한 영역 읽기'}).click();
+ await expect(page.getByRole('button',{name:'수협은행',exact:true})).toBeVisible();
+});
