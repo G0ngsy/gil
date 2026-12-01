@@ -596,3 +596,7 @@ GPS 없는 원본 센서 진단·종류별 값·수동 복사·권한/수명 관
 
 
 2026-12-01 사용성 최종 검증: 빌드·단위146개·관련 브라우저61개 모두 통과. 새 높이 축소/큰 글씨7개와 기존 접근성/검색/위치/촬영/기록/이용 안내/뒤로가기를 포함한다. 모든 화면의 모든 상태를 포괄하는 사용성 인증은 아니다. 실제 OS 키보드/PWA는 미확인. [문제·원인·보완·결과](../issues/2026-12-01-screen-usability.md).
+
+
+## 2026-12-01 화면 사용성 운영 확인
+제품5642f2e Vercel 배포6ckkM73kKkiJfzo7v5nk8vDyQWns success. 공개 https://gilbit.vercel.app/ HTTP200 HTML의 interactive-widget=resizes-content 반영 확인, 공개 앱 코드에서 responsive-flow7개 모두 통과.320/360/430px·글씨100/200%·740→360px 높이 축소·검색/경로/안내/종료/기록/위치/사진/나가기 및 뒤로가기를 모의 API/GPS/지도 SDK로 확인했다. 실제 OS 키보드/PWA/삼성 인터넷/iOS Safari 검증은 아니다. 후속은 문서만 갱신한다. AI 지원.

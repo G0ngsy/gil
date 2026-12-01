@@ -152,3 +152,7 @@ Production 앱에 모의 카메라(canvas)·GPS·144m 경로/API 응답을 주�
 
 ## 2026-12-01 오류 복구 운영 확인
 제품08308f9 Vercel 배포5fR9H8xe1XPLjpd2o1CKthaN58Fe success. 공개 https://gilbit.vercel.app/ 코드에서 핵심4개 통과: 카메라 권한 대안/작은 화면·큰 글씨 저장 사진 선택/목적지 검색 단절·서버 오류·시간 초과·경로 오류 후 재시도/사진 검색 입력 보존. 권한·카메라·GPS·API·시간을 모의로 제어했으며 실제 휴대폰 설정 변경·PWA·공급자 장애 검증과 구분한다. [운영 오류 화면](portfolio/assets/2026-12-01-camera-permission-recovery-390.png). AI 지원, 후속은 문서/화면만 변경한다.
+
+
+## 2026-12-01 화면 사용성 운영 확인
+제품5642f2e Vercel 배포6ckkM73kKkiJfzo7v5nk8vDyQWns success. 공개 https://gilbit.vercel.app/ HTTP200 HTML의 interactive-widget=resizes-content 반영 확인, 공개 앱 코드에서 responsive-flow7개 모두 통과.320/360/430px·글씨100/200%·740→360px 높이 축소·검색/경로/안내/종료/기록/위치/사진/나가기 및 뒤로가기를 모의 API/GPS/지도 SDK로 확인했다. 실제 OS 키보드/PWA/삼성 인터넷/iOS Safari 검증은 아니다. 후속은 문서만 갱신한다. AI 지원.

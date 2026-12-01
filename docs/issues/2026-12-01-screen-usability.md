@@ -22,3 +22,7 @@ Chrome Android의 기본 resizes-visual 동작에서는 키보드가 visual view
 - [Chrome Android viewport 동작](https://developer.chrome.com/blog/viewport-resize-behavior)
 - [CSS Viewport 표준 interactive-widget](https://www.w3.org/TR/css-viewport/)
 - [작은 화면에서 타임라인으로 스크롤한 모의 화면](../portfolio/assets/2026-12-01-route-small-text200.png)
+
+
+## 2026-12-01 화면 사용성 운영 확인
+제품5642f2e Vercel 배포6ckkM73kKkiJfzo7v5nk8vDyQWns success. 공개 https://gilbit.vercel.app/ HTTP200 HTML의 interactive-widget=resizes-content 반영 확인, 공개 앱 코드에서 responsive-flow7개 모두 통과.320/360/430px·글씨100/200%·740→360px 높이 축소·검색/경로/안내/종료/기록/위치/사진/나가기 및 뒤로가기를 모의 API/GPS/지도 SDK로 확인했다. 실제 OS 키보드/PWA/삼성 인터넷/iOS Safari 검증은 아니다. 후속은 문서만 갱신한다. AI 지원.
