@@ -1308,6 +1308,7 @@ export function LiveNavigation({ onDemo, review = false }: Props) {
                             route={shownRoute}
                             progress={progress}
                             position={observedFix}
+                            positionReliable={gps.reliable}
                             active={gps.active}
                             notice={gps.notice}
                             overlayRoot={cameraRoot}

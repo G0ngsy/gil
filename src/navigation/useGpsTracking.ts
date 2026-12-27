@@ -13,6 +13,8 @@ export function useGpsTracking(
 ) {
   // ── 01. 위치 추적 상태와 최근 처리 함수 ──────────────────────────
   const [active, setActive] = useState(false);
+  // 마지막 위치와 별도로 최신 입력의 유효성을 알립니다. 제외된 새 입력 뒤에 방향 안내가 남지 않게 합니다.
+  const [reliable, setReliable] = useState(false);
   const [notice, setNotice] = useState("");
   const session = useRef(0),
     watch = useRef<number | null>(null);
@@ -37,12 +39,14 @@ export function useGpsTracking(
   function stop(text = "GPS 추적을 중지했어요.") {
     release();
     setActive(false);
+    setReliable(false);
     setNotice(text);
   }
 
   // ── 03. 사용자 요청으로 위치 감시 시작 ──────────────────────────
   function start() {
     release();
+    setReliable(false);
     if (!window.isSecureContext || !navigator.geolocation) {
       setNotice("이 환경에서는 GPS를 사용할 수 없어요. HTTPS 또는 localhost에서 확인해 주세요.");
       return;
@@ -77,6 +81,7 @@ export function useGpsTracking(
             Date.now() - fix.timestamp > 10000 ||
             fix.timestamp > Date.now() + 1000
           ) {
+            setReliable(false);
             setNotice("GPS 오차가 크거나 오래된 위치예요. 새 위치를 기다리고 있어요.");
             return;
           }
@@ -85,11 +90,13 @@ export function useGpsTracking(
             arm();
           }
           if (fix.accuracy > 30) {
+            setReliable(false);
             setNotice(
               `위치 오차가 약 ${Math.round(fix.accuracy)}m예요. 지도에 대략적인 위치만 표시하며 이동 안내는 정확한 위치를 기다려요.`,
             );
             return;
           }
+          setReliable(true);
           arm();
           setNotice(receivedNotice);
           receiver.current(fix);
@@ -127,5 +134,5 @@ export function useGpsTracking(
       window.removeEventListener("pagehide", leave);
     };
   }, []);
-  return { active, notice, start, stop };
+  return { active, reliable, notice, start, stop };
 }

@@ -1,6 +1,8 @@
 import {test,expect} from '@playwright/test';
 test.use({reducedMotion:'no-preference'});
 for(const width of [360,390,430,1280])test(`${width}px 문 열림 후 중앙 로고 등장·퇴장과 홈·세션 재진입`,async({page})=>{
+ // 캡처 처리 속도 때문에 0.3초 퇴장 단계를 놓치지 않도록 앱 타이머를 직접 진행합니다.
+ await page.clock.install();await page.clock.pauseAt(new Date(Date.now()+100));
  await page.setViewportSize({width,height:844});
  await page.route('**/api/navigation?**',r=>r.fulfill({json:{searchConfigured:false}}));
  await page.goto('/?intro=1');
@@ -10,14 +12,23 @@ for(const width of [360,390,430,1280])test(`${width}px 문 열림 후 중앙 로
  await expect(page.locator('.intro-door').first()).toHaveCSS('transition-duration','1.1s');
  await expect(page.locator('.intro-door .brand')).toHaveCount(0);
  await expect(page.locator('.intro-center-logo')).toHaveCSS('opacity','0');
- await page.screenshot({path:`test-results/intro-closed-${width}.png`});
+ await page.screenshot({path:`test-results/intro-closed-${width}.png`,animations:'disabled'});
+ await page.clock.runFor(300);
  await expect(page.locator('.door-intro-opening')).toBeVisible();
- await page.screenshot({path:`test-results/intro-opening-${width}.png`});
- await expect(page.locator('.door-intro-logo')).toBeVisible();await expect(page.locator('.intro-center-logo')).toHaveCSS('opacity','1');
- await page.screenshot({path:`test-results/intro-logo-${width}.png`});
- await expect(page.locator('.door-intro-logo-out')).toBeVisible();await expect(page.locator('.intro-center-logo')).toHaveCSS('opacity','0');
+ await page.screenshot({path:`test-results/intro-opening-${width}.png`,animations:'disabled'});
+ await page.clock.runFor(1100);
+ await expect(page.locator('.door-intro-logo')).toBeVisible();
+ await page.screenshot({path:`test-results/intro-logo-${width}.png`,animations:'disabled'});
+ await expect(page.locator('.intro-center-logo')).toHaveCSS('opacity','1');
+ await page.clock.runFor(600);
+ await expect(page.locator('.door-intro-logo-out')).toBeVisible();
+ await page.screenshot({path:`test-results/intro-logo-out-${width}.png`,animations:'disabled'});
+ await expect(page.locator('.intro-center-logo')).toHaveCSS('opacity','0');
+ await page.clock.runFor(300);
  await expect(page.locator('.intro-home-revealing')).toBeAttached();
+ await page.screenshot({path:`test-results/intro-reveal-${width}.png`,animations:'disabled'});
  await expect(page.locator('.intro-home')).toHaveCSS('opacity','1');
+ await page.clock.runFor(700);
  await expect(intro).toHaveCount(0);await expect(page.locator('.intro-home')).toHaveCSS('transform','none');await expect(page.getByRole('textbox',{name:'실제 목적지 검색'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.goto('/');await expect(intro).toHaveCount(0);
